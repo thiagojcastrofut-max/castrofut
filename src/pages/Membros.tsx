@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Ban, RotateCcw } from 'lucide-react'
+import { Ban, RotateCcw, Trash2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { InviteLink } from '../components/InviteLink'
@@ -58,6 +58,15 @@ export default function Membros() {
     onError: (e) => alert((e as Error).message),
   })
 
+  const excluirMembro = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.rpc('excluir_membro', { p_membro_id: id })
+      if (error) throw error
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['membros', orgId] }),
+    onError: (e) => alert((e as Error).message),
+  })
+
   if (!podeVer) return <div className="card" style={{ padding: 16, color: 'var(--text-muted)' }}>Acesso restrito à comissão/administração.</div>
 
   return (
@@ -106,11 +115,17 @@ export default function Membros() {
                       <RotateCcw size={15} />
                     </button>
                   ) : (
-                    <button className="btn btn-outline" style={{ padding: '7px 10px', color: 'var(--danger)', borderColor: 'var(--danger)' }} title="Bloquear acesso"
+                    <button className="btn btn-outline" style={{ padding: '7px 10px', color: 'var(--warn)', borderColor: 'var(--warn)' }} title="Bloquear acesso"
                       onClick={() => { if (confirm(`Bloquear o acesso de ${m.nome}?`)) mudarStatus.mutate({ id: m.membro_id, status: 'bloqueado' }) }}>
                       <Ban size={15} />
                     </button>
                   )
+                )}
+                {podeDefinir && !souEu && (
+                  <button className="btn btn-outline" style={{ padding: '7px 10px', color: 'var(--danger)', borderColor: 'var(--danger)' }} title="Excluir membro" disabled={excluirMembro.isPending}
+                    onClick={() => { if (confirm(`Excluir ${m.nome} do grupo?\n\nRemove o acesso e o vínculo com o grupo. A ficha de jogador (histórico) é preservada e pode ser excluída em Jogadores.`)) excluirMembro.mutate(m.membro_id) }}>
+                    <Trash2 size={15} />
+                  </button>
                 )}
               </div>
             </div>
