@@ -40,6 +40,14 @@ export default function Series() {
         {podeGerir && <button className="btn btn-primary" onClick={() => setCriar(true)}><Plus size={16} /> Nova série</button>}
       </div>
 
+      <div className="card" style={{ padding: '10px 13px', marginBottom: 14, fontSize: 12.5, color: 'var(--text-muted)', lineHeight: 1.7 }}>
+        <b style={{ color: 'var(--text)' }}>Como funciona:</b>{' '}
+        <b style={{ color: 'var(--warn)' }}>1. Inscrições abertas</b> — os jogadores marcam que vão. →{' '}
+        <b style={{ color: 'var(--text)' }}>2. Abrir o draft</b> — fecha as inscrições e os capitães escolhem os times, um jogador por vez. →{' '}
+        <b style={{ color: 'var(--grass-light)' }}>3. Em andamento</b> — registram os jogos (melhor de N). →{' '}
+        <b style={{ color: 'var(--text-hint)' }}>4. Encerrada</b> — sai o campeão.
+      </div>
+
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         {(data || []).map((s) => (
           <button key={s.id} className="card" onClick={() => setSel(s.id)} style={{ padding: 14, textAlign: 'left', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -367,6 +375,9 @@ function Inscricao({ serieId, s, js, orgId, meuId, podeGerir, nomeA, nomeB, onVo
             <button className="btn btn-outline" disabled={!addId} onClick={() => addRem.mutate({ jid: addId, inc: true })}>Adicionar</button>
           </div>
           <button className="btn btn-primary" style={{ width: '100%' }} disabled={js.length < 2} onClick={() => { if (confirm('Encerrar inscrições e abrir o draft?')) abrir.mutate() }}>Abrir o draft</button>
+          <p style={{ fontSize: 11.5, color: 'var(--text-hint)', margin: '8px 0 0', lineHeight: 1.5 }}>
+            Ao abrir o draft, as inscrições fecham e os capitães passam a escolher os jogadores da lista, um por vez, montando os dois times.
+          </p>
         </div>
       )}
     </div>
