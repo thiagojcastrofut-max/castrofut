@@ -8,6 +8,7 @@ import { useAuth } from '../lib/auth'
 import { PAPEL_LABEL } from '../lib/types'
 import type { Papel } from '../lib/types'
 import type { Cap } from '../lib/permissoes'
+import { InstallPWA } from './InstallPWA'
 
 interface Item {
   to: string
@@ -137,7 +138,8 @@ export function ProtectedLayout() {
           )}
           <div style={{ fontSize: 13, color: 'var(--text)', fontWeight: 600 }}>{usuario?.nome || 'Usuário'}</div>
           <div style={{ fontSize: 11, color: 'var(--text-hint)', marginBottom: 10 }}>{usuario?.email}</div>
-          <button className="btn btn-outline" style={{ width: '100%' }} onClick={logout}>
+          <InstallPWA />
+          <button className="btn btn-outline" style={{ width: '100%', marginTop: 8 }} onClick={logout}>
             <LogOut size={16} /> Sair
           </button>
         </div>

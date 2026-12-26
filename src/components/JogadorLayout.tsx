@@ -3,6 +3,7 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { Home, CalendarDays, Swords, Wallet, Trophy, LogOut, ChevronDown, Shuffle } from 'lucide-react'
 import { useAuth } from '../lib/auth'
 import type { Cap } from '../lib/permissoes'
+import { InstallPWA } from './InstallPWA'
 
 interface NavItem { to: string; label: string; icon: typeof Home; end?: boolean; cap?: Cap }
 
@@ -54,6 +55,7 @@ export function JogadorLayout() {
                     <div style={{ height: 1, background: 'var(--border)', margin: '6px 0' }} />
                   </>
                 )}
+                <div style={{ padding: '0 4px 6px' }}><InstallPWA /></div>
                 <button onClick={logout} style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', textAlign: 'left', padding: '8px', borderRadius: 7, border: 'none', background: 'transparent', color: 'var(--danger)', fontSize: 13.5, cursor: 'pointer' }}>
                   <LogOut size={15} /> Sair
                 </button>

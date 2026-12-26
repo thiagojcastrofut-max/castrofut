@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { AuthShell } from '../components/AuthShell'
 import { PasswordInput } from '../components/PasswordInput'
+import { InstallPWA } from '../components/InstallPWA'
 
 export default function Login() {
   const { entrar } = useAuth()
@@ -44,6 +45,7 @@ export default function Login() {
         <Link to="/recuperar" style={{ color: 'var(--text-muted)' }}>Esqueci a senha</Link>
         <Link to="/cadastro" style={{ color: 'var(--grass-light)', fontWeight: 600 }}>Criar conta</Link>
       </div>
+      <InstallPWA />
     </AuthShell>
   )
 }
