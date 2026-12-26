@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Plus, Trash2, Send, X, CheckCircle2, Ban, FileText, FileSpreadsheet } from 'lucide-react'
+import { Plus, Trash2, Send, X, CheckCircle2, Ban, FileText, FileSpreadsheet, Pencil, Receipt } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { exportarPDF, exportarExcel } from '../lib/report'
@@ -174,6 +174,7 @@ function Mensalidades({ orgId, org, podeGerir }: { orgId: string; org?: Organiza
   const [venc, setVenc] = useState(() => mesAtual() + '-10')
   const [filtro, setFiltro] = useState<'todos' | 'aberto' | 'pago'>('todos')
   const [pagar, setPagar] = useState<Mensalidade | null>(null)
+  const [historico, setHistorico] = useState<Mensalidade | null>(null)
 
   const { data, isLoading } = useQuery({
     queryKey: ['mensalidades', orgId, mes], enabled: !!orgId,
@@ -247,11 +248,16 @@ function Mensalidades({ orgId, org, podeGerir }: { orgId: string; org?: Organiza
                       <div style={{ fontSize: 11, color: 'var(--text-hint)' }}>{brl(m.valor - m.desconto)}{m.valor_pago > 0 && m.status !== 'paga' ? ` · pago ${brl(m.valor_pago)}` : ''}</div>
                     </div>
                     <StatusBadge s={m.status} />
-                    {podeGerir && m.status !== 'paga' && m.status !== 'isenta' && m.status !== 'cancelada' && (
+                    {podeGerir && (
                       <div style={{ display: 'flex', gap: 6 }}>
-                        {m.jogador?.telefone && <a className="btn btn-outline" style={{ padding: '6px 9px' }} href={waLink(m.jogador.telefone, msgCobranca(m, org))} target="_blank" rel="noreferrer" title="Cobrar no WhatsApp"><Send size={14} /></a>}
-                        <button className="btn btn-outline" style={{ padding: '6px 9px' }} title="Isentar" onClick={() => isentar.mutate(m)}><Ban size={14} /></button>
-                        <button className="btn btn-primary" style={{ padding: '6px 11px' }} onClick={() => setPagar(m)}><CheckCircle2 size={14} /> Pagar</button>
+                        {m.valor_pago > 0 && <button className="btn btn-outline" style={{ padding: '6px 9px' }} title="Pagamentos (ver / editar / excluir)" onClick={() => setHistorico(m)}><Receipt size={14} /></button>}
+                        {m.status !== 'paga' && m.status !== 'isenta' && m.status !== 'cancelada' && (
+                          <>
+                            {m.jogador?.telefone && <a className="btn btn-outline" style={{ padding: '6px 9px' }} href={waLink(m.jogador.telefone, msgCobranca(m, org))} target="_blank" rel="noreferrer" title="Cobrar no WhatsApp"><Send size={14} /></a>}
+                            <button className="btn btn-outline" style={{ padding: '6px 9px' }} title="Isentar" onClick={() => isentar.mutate(m)}><Ban size={14} /></button>
+                            <button className="btn btn-primary" style={{ padding: '6px 11px' }} onClick={() => setPagar(m)}><CheckCircle2 size={14} /> Pagar</button>
+                          </>
+                        )}
                       </div>
                     )}
                     {podeGerir && <span style={{ fontSize: 11, color: 'var(--text-hint)', minWidth: 60, textAlign: 'right' }}>{resta > 0 ? 'resta ' + brl(resta) : ''}</span>}
@@ -262,6 +268,86 @@ function Mensalidades({ orgId, org, podeGerir }: { orgId: string; org?: Organiza
           )}
 
       {pagar && <PagamentoModal m={pagar} orgId={orgId} mes={mes} onClose={() => setPagar(null)} />}
+      {historico && <HistoricoPagamentosModal m={historico} orgId={orgId} mes={mes} onClose={() => setHistorico(null)} />}
+    </div>
+  )
+}
+
+interface Pagamento { id: string; valor: number; data_recebimento: string; forma: string | null; obs: string | null }
+
+function HistoricoPagamentosModal({ m, orgId, mes, onClose }: { m: Mensalidade; orgId: string; mes: string; onClose: () => void }) {
+  const qc = useQueryClient()
+  const [editando, setEditando] = useState<Pagamento | null>(null)
+  const [erro, setErro] = useState('')
+  const { data, isLoading } = useQuery({
+    queryKey: ['pagamentos-mens', m.id],
+    queryFn: async (): Promise<Pagamento[]> => (await supabase.from('pagamentos').select('id,valor,data_recebimento,forma,obs').eq('mensalidade_id', m.id).order('data_recebimento', { ascending: true })).data as Pagamento[] || [],
+  })
+  const refresh = () => { qc.invalidateQueries({ queryKey: ['pagamentos-mens', m.id] }); qc.invalidateQueries({ queryKey: ['mensalidades', orgId, mes] }) }
+  const excluir = useMutation({
+    mutationFn: async (id: string) => { const { error } = await supabase.rpc('excluir_pagamento', { p_pagamento_id: id }); if (error) throw error },
+    onSuccess: refresh, onError: (e) => setErro((e as Error).message),
+  })
+  const total = (data || []).reduce((s, p) => s + p.valor, 0)
+  return (
+    <Modal onClose={onClose} titulo={`Pagamentos — ${m.jogador?.apelido || m.jogador?.nome || ''}`}>
+      <div style={{ fontSize: 12, color: 'var(--text-hint)', marginBottom: 10 }}>
+        Mensalidade de {labelMes(m.competencia)} · {brl(m.valor - m.desconto)} · total pago {brl(total)}
+      </div>
+      {erro && <div style={{ color: 'var(--danger)', fontSize: 13, marginBottom: 8 }}>{erro}</div>}
+      {isLoading ? <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>Carregando…</div>
+        : (data || []).length === 0 ? <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>Nenhum pagamento registrado.</div>
+          : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {(data || []).map((p) => editando?.id === p.id ? (
+                <EditarPagamento key={p.id} p={p} onCancel={() => setEditando(null)} onSaved={() => { setEditando(null); refresh() }} onError={setErro} />
+              ) : (
+                <div key={p.id} className="card" style={{ padding: 10, display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontWeight: 700, color: 'var(--text)' }}>{brl(p.valor)}</div>
+                    <div style={{ fontSize: 11, color: 'var(--text-hint)' }}>{new Date(p.data_recebimento).toLocaleDateString('pt-BR')}{p.forma ? ' · ' + p.forma : ''}{p.obs ? ' · ' + p.obs : ''}</div>
+                  </div>
+                  <button className="btn btn-outline" style={{ padding: 6 }} title="Editar" onClick={() => { setErro(''); setEditando(p) }}><Pencil size={14} /></button>
+                  <button className="btn btn-ghost" style={{ padding: 6 }} title="Excluir" disabled={excluir.isPending}
+                    onClick={() => { if (confirm('Excluir este pagamento? A mensalidade será recalculada.')) excluir.mutate(p.id) }}><Trash2 size={15} /></button>
+                </div>
+              ))}
+            </div>
+          )}
+    </Modal>
+  )
+}
+
+function EditarPagamento({ p, onCancel, onSaved, onError }: { p: Pagamento; onCancel: () => void; onSaved: () => void; onError: (s: string) => void }) {
+  const [valor, setValor] = useState(String(p.valor).replace('.', ','))
+  const [data, setData] = useState(p.data_recebimento?.slice(0, 10) || hojeISO())
+  const [forma, setForma] = useState(p.forma || 'pix')
+  const [obs, setObs] = useState(p.obs || '')
+  const salvar = useMutation({
+    mutationFn: async () => {
+      const v = parseFloat(valor.replace(',', '.'))
+      if (!(v > 0)) throw new Error('Informe um valor válido.')
+      const { error } = await supabase.rpc('editar_pagamento', { p_pagamento_id: p.id, p_valor: v, p_data: data, p_forma: forma, p_obs: obs || null })
+      if (error) throw error
+    },
+    onSuccess: onSaved, onError: (e) => onError((e as Error).message),
+  })
+  return (
+    <div className="card" style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+        <div><label className="label">Valor</label><input className="input" value={valor} onChange={(e) => setValor(e.target.value)} inputMode="decimal" /></div>
+        <div><label className="label">Data</label><input className="input" type="date" value={data} onChange={(e) => setData(e.target.value)} /></div>
+        <div><label className="label">Forma</label>
+          <select className="input" value={forma} onChange={(e) => setForma(e.target.value)}>
+            <option value="pix">Pix</option><option value="dinheiro">Dinheiro</option><option value="transferencia">Transferência</option><option value="outro">Outro</option>
+          </select>
+        </div>
+        <div><label className="label">Observação</label><input className="input" value={obs} onChange={(e) => setObs(e.target.value)} /></div>
+      </div>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button className="btn btn-primary" style={{ flex: 1 }} disabled={salvar.isPending} onClick={() => salvar.mutate()}>{salvar.isPending ? 'Salvando…' : 'Salvar'}</button>
+        <button className="btn btn-outline" onClick={onCancel}>Cancelar</button>
+      </div>
     </div>
   )
 }
