@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { Check, CircleSlash, MapPin, Clock, Wallet, Swords, Megaphone, Award, ChevronRight, Camera } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
+import { AtivarNotificacoes } from '../components/AtivarNotificacoes'
 
 const brl = (n: number) => (n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const hojeISO = () => new Date().toISOString().slice(0, 10)
@@ -108,6 +109,8 @@ export default function JogadorHome() {
           <input ref={fileGal} type="file" accept="image/*" hidden onChange={enviarFoto} />
         </div>
       )}
+
+      <AtivarNotificacoes />
 
       {/* Próxima partida */}
       <div className="card" style={{ padding: 16 }}>

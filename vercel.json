@@ -1,4 +1,5 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "rewrites": [{ "source": "/((?!assets/|.*\\..*).*)", "destination": "/" }]
+  "rewrites": [{ "source": "/((?!api/|assets/|.*\\..*).*)", "destination": "/" }],
+  "crons": [{ "path": "/api/lembretes", "schedule": "0 11 * * *" }]
 }
