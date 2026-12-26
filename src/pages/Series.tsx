@@ -387,7 +387,7 @@ function Inscricao({ serieId, s, js, orgId, meuId, podeGerir, nomeA, nomeB, onVo
 /* ============ Criar série ============ */
 function CriarSerie({ orgId, onClose, onCriada }: { orgId: string; onClose: () => void; onCriada: (id: string) => void }) {
   const [nome, setNome] = useState('')
-  const [formato, setFormato] = useState(3)
+  const formato = 5 // série é sempre melhor de 5 (quem fizer 3 vitórias)
   const [nomeA, setNomeA] = useState('')
   const [nomeB, setNomeB] = useState('')
   const [prazo, setPrazo] = useState('')
@@ -427,9 +427,10 @@ function CriarSerie({ orgId, onClose, onCriada }: { orgId: string; onClose: () =
           <button className="btn btn-ghost" style={{ padding: 6 }} onClick={onClose}><X size={18} /></button>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 10 }}>
-            <div><label className="label">Nome (opcional)</label><input className="input" value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Pelada de sábado" /></div>
-            <div><label className="label">Melhor de</label><select className="input" value={formato} onChange={(e) => setFormato(+e.target.value)}><option value={1}>1</option><option value={3}>3</option><option value={5}>5</option></select></div>
+          <div>
+            <label className="label">Nome (opcional)</label>
+            <input className="input" value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Pelada de sábado" />
+            <div style={{ fontSize: 12, color: 'var(--text-hint)', marginTop: 4 }}>Formato: <b>melhor de 5</b> (campeão é quem fizer 3 vitórias). Empate no jogo é decidido nos pênaltis.</div>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             <div><label className="label">Nome do Time A</label><input className="input" value={nomeA} onChange={(e) => setNomeA(e.target.value)} placeholder="Ex.: Caveiras" /></div>
