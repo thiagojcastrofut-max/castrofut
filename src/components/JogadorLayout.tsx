@@ -1,18 +1,22 @@
 import { useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { Home, CalendarDays, Swords, Wallet, Trophy, LogOut, ChevronDown } from 'lucide-react'
+import { Home, CalendarDays, Swords, Wallet, Trophy, LogOut, ChevronDown, Shuffle } from 'lucide-react'
 import { useAuth } from '../lib/auth'
+import type { Cap } from '../lib/permissoes'
 
-const NAV = [
+interface NavItem { to: string; label: string; icon: typeof Home; end?: boolean; cap?: Cap }
+
+const NAV: NavItem[] = [
   { to: '/', label: 'Início', icon: Home, end: true },
   { to: '/partidas', label: 'Partidas', icon: CalendarDays },
   { to: '/series', label: 'Séries', icon: Swords },
+  { to: '/sorteio', label: 'Sorteio', icon: Shuffle, cap: 'sorteio' },
   { to: '/rankings', label: 'Ranking', icon: Trophy },
   { to: '/financeiro', label: 'Financeiro', icon: Wallet },
 ]
 
 export function JogadorLayout() {
-  const { usuario, membros, orgId, selecionarOrg, sair } = useAuth()
+  const { usuario, membros, orgId, selecionarOrg, sair, pode } = useAuth()
   const navigate = useNavigate()
   const [menu, setMenu] = useState(false)
   const ativos = membros.filter((m) => m.status === 'ativo')
@@ -62,7 +66,7 @@ export function JogadorLayout() {
       <main className="jg-main"><Outlet /></main>
 
       <nav className="jg-bottom">
-        {NAV.map((n) => {
+        {NAV.filter((n) => !n.cap || pode(n.cap)).map((n) => {
           const Icon = n.icon
           return (
             <NavLink key={n.to} to={n.to} end={n.end} className="jg-tab">

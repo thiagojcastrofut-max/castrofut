@@ -6,13 +6,14 @@ export type Cap =
   | 'ficha_financeiro' | 'fin_ver' | 'fin_mov' | 'fin_multas' | 'partidas_gerir'
   | 'sumula' | 'series_gerir' | 'churrasco' | 'sorteio' | 'premiacoes_gerir'
 
-export type PapelConfig = 'comissao' | 'tesoureiro' | 'juiz'
+export type PapelConfig = 'comissao' | 'tesoureiro' | 'juiz' | 'jogador'
 
 /** papéis que podem ter permissões ajustadas na tela (admin_geral é sempre tudo) */
 export const PAPEIS_CONFIG: { papel: PapelConfig; label: string }[] = [
   { papel: 'comissao', label: 'Comissão' },
   { papel: 'tesoureiro', label: 'Tesoureiro' },
   { papel: 'juiz', label: 'Juiz' },
+  { papel: 'jogador', label: 'Jogador' },
 ]
 
 export interface CapInfo { cap: Cap; grupo: string; label: string; desc: string }
@@ -57,7 +58,11 @@ export const CAP_DEFAULT: Matriz = {
     ficha_financeiro: false, fin_ver: false, fin_mov: false, fin_multas: false, partidas_gerir: false,
     sumula: true, series_gerir: false, churrasco: false, sorteio: false, premiacoes_gerir: false,
   },
-  jogador: {},
+  jogador: {
+    mural_gerir: false, aprovacoes: false, membros_ver: false, membros_gerir: false, jogadores_gerir: false,
+    ficha_financeiro: false, fin_ver: false, fin_mov: false, fin_multas: false, partidas_gerir: false,
+    sumula: false, series_gerir: false, churrasco: false, sorteio: true, premiacoes_gerir: false,
+  },
 }
 
 export function capPadrao(papel: string, cap: Cap): boolean {

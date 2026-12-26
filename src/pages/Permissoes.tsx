@@ -8,7 +8,7 @@ import { CAPS, GRUPOS, PAPEIS_CONFIG, capPadrao, type Cap, type PapelConfig } fr
 type EfetivaMap = Record<PapelConfig, Partial<Record<Cap, boolean>>>
 
 function vazia(): EfetivaMap {
-  return { comissao: {}, tesoureiro: {}, juiz: {} }
+  return { comissao: {}, tesoureiro: {}, juiz: {}, jogador: {} }
 }
 
 export default function Permissoes() {
@@ -82,6 +82,10 @@ export default function Permissoes() {
       <p style={{ fontSize: 14, color: 'var(--text-muted)', lineHeight: 1.6, marginBottom: 16, maxWidth: 760 }}>
         Defina o que cada função pode fazer neste grupo. O <b>Administrador Geral</b> sempre tem acesso total.
         As alterações valem na hora para todos os membros com a função.
+        <br />
+        <span style={{ fontSize: 13, color: 'var(--text-hint)' }}>
+          Marcar a própria presença nas partidas é sempre liberado para todos, independente da função.
+        </span>
       </p>
 
       {erro && (
@@ -109,7 +113,7 @@ export default function Permissoes() {
                   {grupo}
                 </div>
                 <div style={{ overflowX: 'auto' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 520 }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 640 }}>
                     <thead>
                       <tr style={{ fontSize: 12, color: 'var(--text-hint)', textAlign: 'center' }}>
                         <th style={{ textAlign: 'left', padding: '8px 16px', fontWeight: 600 }}>Capacidade</th>
