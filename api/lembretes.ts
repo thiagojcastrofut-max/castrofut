@@ -16,10 +16,12 @@ interface LembreteRow {
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export default async function handler(req: any, res: any) {
-  // Vercel Cron envia Authorization: Bearer <CRON_SECRET> quando a env existe
+  // Vercel Cron envia Authorization: Bearer <CRON_SECRET> quando a env existe.
+  // Para teste manual aceita também ?secret=<CRON_SECRET> na URL.
   const secret = process.env.CRON_SECRET
   const auth = req.headers['authorization'] || req.headers['Authorization']
-  if (secret && auth !== `Bearer ${secret}`) { res.status(401).json({ error: 'nao autorizado' }); return }
+  const qsecret = typeof req.query?.secret === 'string' ? req.query.secret : undefined
+  if (secret && auth !== `Bearer ${secret}` && qsecret !== secret) { res.status(401).json({ error: 'nao autorizado' }); return }
 
   const SUPABASE_URL = process.env.SUPABASE_URL
   const SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY
