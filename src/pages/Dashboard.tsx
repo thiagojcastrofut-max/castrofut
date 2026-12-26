@@ -10,12 +10,12 @@ const hojeISO = () => new Date().toISOString().slice(0, 10)
 const diaSemana = (d: string) => new Date(d + 'T00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' })
 
 export default function Dashboard() {
-  const { orgId, usuario, membroAtual, membros, temPapel } = useAuth()
+  const { orgId, usuario, membroAtual, membros, pode } = useAuth()
   const navigate = useNavigate()
   const org = membros.find((m) => m.org_id === orgId)?.organizacao
   const papel = usuario?.super_admin ? 'Super-admin' : membroAtual ? PAPEL_LABEL[membroAtual.papel] : '—'
-  const podeFin = temPapel('admin_geral', 'tesoureiro', 'comissao')
-  const podeAprovar = temPapel('admin_geral', 'comissao')
+  const podeFin = pode('fin_ver')
+  const podeAprovar = pode('aprovacoes')
 
   const { data: prox } = useQuery({
     queryKey: ['dash-prox', orgId], enabled: !!orgId,

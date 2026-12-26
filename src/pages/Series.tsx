@@ -18,8 +18,8 @@ interface Churrasco { id: string; valor_total: number; equipe_perdedora: string 
 const apel = (j?: Jog) => j?.apelido || j?.nome || '—'
 
 export default function Series() {
-  const { orgId, temPapel } = useAuth()
-  const podeGerir = temPapel('admin_geral', 'comissao')
+  const { orgId, pode } = useAuth()
+  const podeGerir = pode('series_gerir')
   const [sel, setSel] = useState<string | null>(null)
   const [criar, setCriar] = useState(false)
 
@@ -63,9 +63,9 @@ export default function Series() {
 
 /* ============ Draft em tempo real ============ */
 function Draft({ serieId, onVoltar }: { serieId: string; onVoltar: () => void }) {
-  const { orgId, usuario, temPapel } = useAuth()
+  const { orgId, usuario, pode } = useAuth()
   const qc = useQueryClient()
-  const podeGerir = temPapel('admin_geral', 'comissao')
+  const podeGerir = pode('series_gerir')
 
   const { data: meu } = useQuery({
     queryKey: ['meu-jogador', orgId], enabled: !!orgId && !!usuario,
@@ -108,7 +108,7 @@ function Draft({ serieId, onVoltar }: { serieId: string; onVoltar: () => void })
   const regJogo = useMutation({ mutationFn: async (v: 'a' | 'b') => { const { error } = await supabase.rpc('registrar_jogo_serie', { p_serie_id: serieId, p_vencedor: v }); if (error) throw error }, onSuccess: () => qc.invalidateQueries({ queryKey: ['serie', serieId] }), onError: (e) => alert((e as Error).message) })
   const desfazer = useMutation({ mutationFn: async () => { const { error } = await supabase.rpc('desfazer_jogo_serie', { p_serie_id: serieId }); if (error) throw error }, onSuccess: () => qc.invalidateQueries({ queryKey: ['serie', serieId] }), onError: (e) => alert((e as Error).message) })
   const criarChur = useMutation({ mutationFn: async (valor: number) => { const { error } = await supabase.rpc('criar_churrasco', { p_serie_id: serieId, p_valor: valor }); if (error) throw error }, onSuccess: () => qc.invalidateQueries({ queryKey: ['churrasco', serieId] }), onError: (e) => alert((e as Error).message) })
-  const podeJuiz = temPapel('admin_geral', 'comissao', 'juiz')
+  const podeJuiz = pode('sumula')
 
   if (!data?.serie) return <div className="card" style={{ padding: 16, color: 'var(--text-muted)' }}>Carregando…</div>
   const s = data.serie

@@ -14,9 +14,9 @@ const diaSemana = (d: string) => new Date(d + 'T00:00').toLocaleDateString('pt-B
 const hojeISO = () => new Date().toISOString().slice(0, 10)
 
 export default function Partidas() {
-  const { orgId, usuario, temPapel } = useAuth()
+  const { orgId, usuario, pode } = useAuth()
   const qc = useQueryClient()
-  const podeGerir = temPapel('admin_geral', 'comissao')
+  const podeGerir = pode('partidas_gerir')
   const [sel, setSel] = useState<Partida | null>(null)
   const [editar, setEditar] = useState<Partida | 'novo' | null>(null)
 
@@ -128,8 +128,8 @@ const EV_ICON: Record<string, string> = { gol: '⚽', assistencia: '👟', carta
 
 function DetalhePartida({ p, podeGerir, onEditar, onClose, orgId }: { p: Partida; podeGerir: boolean; onEditar: () => void; onClose: () => void; orgId: string }) {
   const qc = useQueryClient()
-  const { temPapel } = useAuth()
-  const podeSumula = temPapel('admin_geral', 'comissao', 'juiz')
+  const { pode } = useAuth()
+  const podeSumula = pode('sumula')
   const conf = (p.presencas || []).filter((x) => x.status === 'confirmado')
   const rec = (p.presencas || []).filter((x) => x.status === 'recusado')
   const nome = (x: { jogador?: { nome: string; apelido: string | null } }) => x.jogador?.apelido || x.jogador?.nome || '—'

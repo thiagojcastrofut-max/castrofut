@@ -9,9 +9,9 @@ interface JogAniv { id: string; nome: string; apelido: string | null; nascimento
 const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro']
 
 export default function Mural() {
-  const { orgId, temPapel } = useAuth()
+  const { orgId, pode } = useAuth()
   const qc = useQueryClient()
-  const podeGerir = temPapel('admin_geral', 'comissao')
+  const podeGerir = pode('mural_gerir')
   const [editar, setEditar] = useState<Aviso | 'novo' | null>(null)
 
   const { data: avisos } = useQuery({

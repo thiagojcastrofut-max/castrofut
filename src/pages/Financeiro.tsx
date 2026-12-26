@@ -21,11 +21,11 @@ interface Mensalidade {
 interface Lancamento { id: string; tipo: string; categoria: string | null; descricao: string | null; valor: number; data: string }
 
 export default function Financeiro() {
-  const { orgId, temPapel, membros } = useAuth()
-  const podeVer = temPapel('admin_geral', 'tesoureiro', 'comissao')
+  const { orgId, pode, membros } = useAuth()
+  const podeVer = pode('fin_ver')
   const org = membros.find((m) => m.org_id === orgId)?.organizacao
   if (!podeVer) return <MinhasMensalidades orgId={orgId!} org={org} />
-  return <Gestao orgId={orgId!} org={org} podeGerir={temPapel('admin_geral', 'tesoureiro')} />
+  return <Gestao orgId={orgId!} org={org} podeGerir={pode('fin_mov')} />
 }
 
 /* ===================== Visão do jogador ===================== */
@@ -507,8 +507,8 @@ function Lancamentos({ orgId, podeGerir }: { orgId: string; podeGerir: boolean }
 }
 
 function Config({ orgId, org, podeGerir }: { orgId: string; org?: Organizacao; podeGerir: boolean }) {
-  const { recarregar, temPapel } = useAuth()
-  const podeMultas = temPapel('admin_geral', 'comissao')
+  const { recarregar, pode } = useAuth()
+  const podeMultas = pode('fin_multas')
   const [f, setF] = useState({ mensalidade_padrao: String(org?.mensalidade_padrao ?? ''), pix_chave: org?.pix_chave || '', pix_titular: org?.pix_titular || '', banco: org?.banco || '' })
   const [mul, setMul] = useState({ azul: String(org?.multa_cartao_azul ?? ''), amarelo: String(org?.multa_cartao_amarelo ?? ''), vermelho: String(org?.multa_cartao_vermelho ?? '') })
   const [sal, setSal] = useState({ valor: org?.saldo_inicial ? String(org.saldo_inicial).replace('.', ',') : '', data: org?.saldo_inicial_data || '', obs: org?.saldo_inicial_obs || '' })

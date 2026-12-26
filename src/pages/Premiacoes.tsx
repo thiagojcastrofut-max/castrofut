@@ -17,8 +17,8 @@ const apel = (x: { nome: string | null; apelido: string | null }) => x.apelido |
 const medal = (p: number) => p === 1 ? '🥇' : p === 2 ? '🥈' : p === 3 ? '🥉' : `${p}º`
 
 export default function Premiacoes() {
-  const { orgId, temPapel } = useAuth()
-  const podeGerir = temPapel('admin_geral', 'comissao')
+  const { orgId, pode } = useAuth()
+  const podeGerir = pode('premiacoes_gerir')
   const [sel, setSel] = useState<Prem | null>(null)
   const [criar, setCriar] = useState(false)
   const { data } = useQuery({

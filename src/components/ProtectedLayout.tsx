@@ -2,38 +2,42 @@ import { useState } from 'react'
 import { NavLink, Navigate, Outlet, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard, UserCheck, Building2, LogOut, Menu, X, ShieldCheck,
-  Users, Wallet, CalendarDays, Trophy, UserCog, Swords, Shuffle, Megaphone, Award,
+  Users, Wallet, CalendarDays, Trophy, UserCog, Swords, Shuffle, Megaphone, Award, SlidersHorizontal,
 } from 'lucide-react'
 import { useAuth } from '../lib/auth'
 import { PAPEL_LABEL } from '../lib/types'
 import type { Papel } from '../lib/types'
+import type { Cap } from '../lib/permissoes'
 
 interface Item {
   to: string
   label: string
   icon: typeof LayoutDashboard
   papeis?: Papel[]
+  cap?: Cap
   soSuper?: boolean
+  soAdmin?: boolean
   emBreve?: boolean
 }
 
 const ITENS: Item[] = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/mural', label: 'Mural', icon: Megaphone },
-  { to: '/aprovacoes', label: 'Aprovações', icon: UserCheck, papeis: ['admin_geral', 'comissao'] },
-  { to: '/membros', label: 'Membros & Funções', icon: UserCog, papeis: ['admin_geral', 'comissao'] },
+  { to: '/aprovacoes', label: 'Aprovações', icon: UserCheck, cap: 'aprovacoes' },
+  { to: '/membros', label: 'Membros & Funções', icon: UserCog, cap: 'membros_ver' },
   { to: '/jogadores', label: 'Jogadores', icon: Users },
-  { to: '/financeiro', label: 'Financeiro', icon: Wallet },
+  { to: '/financeiro', label: 'Financeiro', icon: Wallet, cap: 'fin_ver' },
   { to: '/partidas', label: 'Partidas', icon: CalendarDays },
   { to: '/series', label: 'Séries', icon: Swords },
-  { to: '/sorteio', label: 'Sorteio', icon: Shuffle, papeis: ['admin_geral', 'comissao'] },
+  { to: '/sorteio', label: 'Sorteio', icon: Shuffle, cap: 'sorteio' },
   { to: '/rankings', label: 'Rankings', icon: Trophy },
   { to: '/premiacoes', label: 'Premiações', icon: Award },
+  { to: '/permissoes', label: 'Permissões', icon: SlidersHorizontal, soAdmin: true },
   { to: '/grupos', label: 'Grupos (plataforma)', icon: Building2, soSuper: true },
 ]
 
 export function ProtectedLayout() {
-  const { usuario, membros, orgId, membroAtual, selecionarOrg, sair, temPapel } = useAuth()
+  const { usuario, membros, orgId, membroAtual, selecionarOrg, sair, temPapel, pode } = useAuth()
   const navigate = useNavigate()
   const [menuAberto, setMenuAberto] = useState(false)
 
@@ -49,6 +53,8 @@ export function ProtectedLayout() {
 
   const itensVisiveis = ITENS.filter((it) => {
     if (it.soSuper) return superAdmin
+    if (it.soAdmin) return superAdmin || temPapel('admin_geral')
+    if (it.cap) return pode(it.cap)
     if (it.papeis) return temPapel(...it.papeis)
     return true
   })

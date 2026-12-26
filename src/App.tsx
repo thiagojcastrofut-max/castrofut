@@ -19,6 +19,7 @@ import Sorteio from './pages/Sorteio'
 import Mural from './pages/Mural'
 import Premiacoes from './pages/Premiacoes'
 import Aprovacoes from './pages/Aprovacoes'
+import Permissoes from './pages/Permissoes'
 import Grupos from './pages/Grupos'
 import SemGrupo from './pages/SemGrupo'
 
@@ -55,6 +56,7 @@ export default function App() {
         <Route path="mural" element={<Mural />} />
         <Route path="premiacoes" element={<Premiacoes />} />
         <Route path="aprovacoes" element={<Aprovacoes />} />
+        <Route path="permissoes" element={<Permissoes />} />
         <Route path="grupos" element={<Grupos />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

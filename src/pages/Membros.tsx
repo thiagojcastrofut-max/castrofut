@@ -24,11 +24,11 @@ const FUNCOES: { v: Papel; l: string }[] = [
 ]
 
 export default function Membros() {
-  const { orgId, usuario, temPapel, membros } = useAuth()
+  const { orgId, usuario, pode, membros } = useAuth()
   const org = membros.find((m) => m.org_id === orgId)?.organizacao
   const qc = useQueryClient()
-  const podeVer = temPapel('admin_geral', 'comissao')
-  const podeDefinir = temPapel('admin_geral') // super-admin incluso
+  const podeVer = pode('membros_ver')
+  const podeDefinir = pode('membros_gerir') // super-admin incluso
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['membros', orgId],

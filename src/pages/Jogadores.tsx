@@ -43,8 +43,8 @@ function Estrelas({ n, editavel, onChange }: { n: number | null; editavel?: bool
 }
 
 export default function Jogadores() {
-  const { orgId, usuario, temPapel } = useAuth()
-  const podeGerir = temPapel('admin_geral', 'comissao')
+  const { orgId, usuario, pode } = useAuth()
+  const podeGerir = pode('jogadores_gerir')
   const [busca, setBusca] = useState('')
   const [sel, setSel] = useState<Jogador | null>(null)
 
@@ -132,8 +132,8 @@ function Avatar({ j, size }: { j: Jogador; size: number }) {
 function JogadorDrawer({ jogador, podeGerir, souEu, onClose }: { jogador: Jogador; podeGerir: boolean; souEu: boolean; onClose: () => void }) {
   const qc = useQueryClient()
   const fileRef = useRef<HTMLInputElement>(null)
-  const { temPapel } = useAuth()
-  const podeFin = temPapel('admin_geral', 'comissao', 'tesoureiro')
+  const { pode } = useAuth()
+  const podeFin = pode('ficha_financeiro')
   const podeEditar = podeGerir || souEu
   const novo = !jogador.id
   const [f, setF] = useState<Jogador>(jogador)

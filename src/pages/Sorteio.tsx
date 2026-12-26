@@ -11,8 +11,8 @@ const apel = (j?: Jog) => j?.apelido || j?.nome || '—'
 const letras = (n: number) => Array.from({ length: n }, (_, i) => String.fromCharCode(97 + i))
 
 export default function Sorteio() {
-  const { orgId, temPapel } = useAuth()
-  const podeGerir = temPapel('admin_geral', 'comissao')
+  const { orgId, pode } = useAuth()
+  const podeGerir = pode('sorteio')
   const [sel, setSel] = useState<string | null>(null)
   const [criar, setCriar] = useState(false)
   const { data } = useQuery({

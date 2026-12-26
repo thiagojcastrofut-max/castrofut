@@ -23,10 +23,10 @@ interface Pendente {
 }
 
 export default function Aprovacoes() {
-  const { orgId, temPapel } = useAuth()
+  const { orgId, pode } = useAuth()
   const qc = useQueryClient()
-  const podeAprovar = temPapel('admin_geral', 'comissao')
-  const podeAdmin = temPapel('admin_geral') // super incluso
+  const podeAprovar = pode('aprovacoes')
+  const podeAdmin = pode('membros_gerir') // pode atribuir qualquer papel
   const [papeis, setPapeis] = useState<Record<string, string>>({})
 
   const { data, isLoading, error } = useQuery({
