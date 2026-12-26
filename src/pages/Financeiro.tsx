@@ -114,7 +114,7 @@ function Gestao({ orgId, org, podeGerir }: { orgId: string; org?: Organizacao; p
           <button key={k} className={'btn ' + (aba === k ? 'btn-primary' : 'btn-outline')} style={{ padding: '7px 13px' }} onClick={() => setAba(k)}>{l}</button>
         ))}
       </div>
-      {aba === 'resumo' && <Resumo orgId={orgId} />}
+      {aba === 'resumo' && <Resumo orgId={orgId} org={org} />}
       {aba === 'mensalidades' && <Mensalidades orgId={orgId} org={org} podeGerir={podeGerir} />}
       {aba === 'debitos' && <Debitos orgId={orgId} podeGerir={podeGerir} />}
       {aba === 'lancamentos' && <Lancamentos orgId={orgId} podeGerir={podeGerir} />}
@@ -124,7 +124,7 @@ function Gestao({ orgId, org, podeGerir }: { orgId: string; org?: Organizacao; p
   )
 }
 
-function Resumo({ orgId }: { orgId: string }) {
+function Resumo({ orgId, org }: { orgId: string; org?: Organizacao }) {
   const mes = mesAtual()
   const { data: mens } = useQuery({
     queryKey: ['resumo-mens', orgId, mes], enabled: !!orgId,
@@ -140,21 +140,30 @@ function Resumo({ orgId }: { orgId: string }) {
   })
   const aReceber = (mens || []).filter((m) => m.status === 'aberta' || m.status === 'parcial').reduce((s, m) => s + (m.valor - m.desconto - m.valor_pago), 0)
   const recebMes = (pags || []).filter((p) => p.data_recebimento?.slice(0, 7) === mes).reduce((s, p) => s + p.valor, 0)
+  const saldoInicial = org?.saldo_inicial || 0
   const totalReceitas = (lanc || []).filter((l) => l.tipo === 'receita').reduce((s, l) => s + l.valor, 0) + (pags || []).reduce((s, p) => s + p.valor, 0)
   const totalDespesas = (lanc || []).filter((l) => l.tipo === 'despesa').reduce((s, l) => s + l.valor, 0)
-  const saldo = totalReceitas - totalDespesas
+  const saldo = saldoInicial + totalReceitas - totalDespesas
   const cards = [
     ['A receber (mês)', aReceber, '#f59e0b'], ['Recebido (mês)', recebMes, '#2fcf6b'],
     ['Despesas (total)', totalDespesas, '#ef4444'], ['Saldo em caixa', saldo, '#2fcf6b'],
   ] as const
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))', gap: 12 }}>
-      {cards.map(([l, v, c]) => (
-        <div key={l} className="card" style={{ padding: 16 }}>
-          <div style={{ fontSize: 12, color: 'var(--text-hint)' }}>{l}</div>
-          <div style={{ fontSize: 22, fontWeight: 800, color: c, marginTop: 4 }}>{brl(v)}</div>
+    <div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))', gap: 12 }}>
+        {cards.map(([l, v, c]) => (
+          <div key={l} className="card" style={{ padding: 16 }}>
+            <div style={{ fontSize: 12, color: 'var(--text-hint)' }}>{l}</div>
+            <div style={{ fontSize: 22, fontWeight: 800, color: c, marginTop: 4 }}>{brl(v)}</div>
+          </div>
+        ))}
+      </div>
+      {saldoInicial > 0 && (
+        <div style={{ fontSize: 12, color: 'var(--text-hint)', marginTop: 10 }}>
+          Inclui saldo inicial de caixa de <b style={{ color: 'var(--text-muted)' }}>{brl(saldoInicial)}</b>
+          {org?.saldo_inicial_data ? ` (abertura em ${new Date(org.saldo_inicial_data).toLocaleDateString('pt-BR')})` : ''}.
         </div>
-      ))}
+      )}
     </div>
   )
 }
@@ -351,12 +360,17 @@ function Config({ orgId, org, podeGerir }: { orgId: string; org?: Organizacao; p
   const podeMultas = temPapel('admin_geral', 'comissao')
   const [f, setF] = useState({ mensalidade_padrao: String(org?.mensalidade_padrao ?? ''), pix_chave: org?.pix_chave || '', pix_titular: org?.pix_titular || '', banco: org?.banco || '' })
   const [mul, setMul] = useState({ azul: String(org?.multa_cartao_azul ?? ''), amarelo: String(org?.multa_cartao_amarelo ?? ''), vermelho: String(org?.multa_cartao_vermelho ?? '') })
-  const [msg, setMsg] = useState(''); const [msg2, setMsg2] = useState('')
+  const [sal, setSal] = useState({ valor: org?.saldo_inicial ? String(org.saldo_inicial).replace('.', ',') : '', data: org?.saldo_inicial_data || '', obs: org?.saldo_inicial_obs || '' })
+  const [msg, setMsg] = useState(''); const [msg2, setMsg2] = useState(''); const [msg3, setMsg3] = useState('')
   const num = (s: string) => s ? parseFloat(s.replace(',', '.')) : 0
 
   const salvar = useMutation({
     mutationFn: async () => { const { error } = await supabase.rpc('salvar_config_financeira', { p_org_id: orgId, p_mensalidade_padrao: f.mensalidade_padrao ? num(f.mensalidade_padrao) : null, p_pix_chave: f.pix_chave || null, p_pix_titular: f.pix_titular || null, p_banco: f.banco || null }); if (error) throw error },
     onSuccess: async () => { await recarregar(); setMsg('Salvo!') }, onError: (e) => setMsg((e as Error).message),
+  })
+  const salvarSaldo = useMutation({
+    mutationFn: async () => { const { error } = await supabase.rpc('definir_saldo_inicial', { p_org_id: orgId, p_valor: num(sal.valor), p_data: sal.data || null, p_obs: sal.obs || null }); if (error) throw error },
+    onSuccess: async () => { await recarregar(); setMsg3('Salvo!') }, onError: (e) => setMsg3((e as Error).message),
   })
   const salvarMultas = useMutation({
     mutationFn: async () => { const { error } = await supabase.rpc('salvar_multas_cartao', { p_org_id: orgId, p_azul: num(mul.azul), p_amarelo: num(mul.amarelo), p_vermelho: num(mul.vermelho) }); if (error) throw error },
@@ -375,6 +389,19 @@ function Config({ orgId, org, podeGerir }: { orgId: string; org?: Organizacao; p
             <div><label className="label">Banco</label><input className="input" value={f.banco} onChange={(e) => setF({ ...f, banco: e.target.value })} placeholder="C6 Bank" /></div>
             {msg && <div style={{ fontSize: 13, color: msg === 'Salvo!' ? 'var(--grass-light)' : 'var(--danger)' }}>{msg}</div>}
             <button className="btn btn-primary" disabled={salvar.isPending} onClick={() => salvar.mutate()}>{salvar.isPending ? 'Salvando…' : 'Salvar'}</button>
+          </div>
+        </div>
+      )}
+      {podeGerir && (
+        <div className="card" style={{ padding: 18 }}>
+          <div style={{ fontWeight: 700, color: 'var(--text)', marginBottom: 4 }}>Saldo inicial de caixa</div>
+          <div style={{ fontSize: 12, color: 'var(--text-hint)', marginBottom: 12 }}>Já tinha dinheiro em caixa antes de usar o app? Lance aqui o valor de abertura — ele entra no “Saldo em caixa” do Resumo.</div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div><label className="label">Valor em caixa (R$)</label><input className="input" value={sal.valor} onChange={(e) => setSal({ ...sal, valor: e.target.value })} placeholder="0,00" inputMode="decimal" /></div>
+            <div><label className="label">Data de abertura</label><input className="input" type="date" value={sal.data} onChange={(e) => setSal({ ...sal, data: e.target.value })} /></div>
+            <div><label className="label">Observação (opcional)</label><input className="input" value={sal.obs} onChange={(e) => setSal({ ...sal, obs: e.target.value })} placeholder="Ex.: saldo apurado na reunião de abertura" /></div>
+            {msg3 && <div style={{ fontSize: 13, color: msg3 === 'Salvo!' ? 'var(--grass-light)' : 'var(--danger)' }}>{msg3}</div>}
+            <button className="btn btn-primary" disabled={salvarSaldo.isPending} onClick={() => salvarSaldo.mutate()}>{salvarSaldo.isPending ? 'Salvando…' : 'Salvar saldo inicial'}</button>
           </div>
         </div>
       )}
