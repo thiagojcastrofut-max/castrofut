@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Search, X, Camera, Star, Plus, Trash2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
+import { MoneyInput } from '../components/MoneyInput'
 import type { Jogador, Posicao, Pe } from '../lib/types'
 
 const POS: { v: Posicao; l: string }[] = [
@@ -269,8 +270,8 @@ function JogadorDrawer({ jogador, podeGerir, souEu, onClose }: { jogador: Jogado
               </label>
               <div style={{ marginTop: 10 }}>
                 <label className="label">Mensalidade individual (R$) — opcional</label>
-                <input className="input" value={f.mensalidade_valor ?? ''} disabled={!!f.isento}
-                  onChange={(e) => set('mensalidade_valor', e.target.value ? Number(e.target.value.replace(',', '.')) : null)}
+                <MoneyInput value={f.mensalidade_valor != null ? String(f.mensalidade_valor) : ''} disabled={!!f.isento}
+                  onChange={(v) => set('mensalidade_valor', v ? Number(v) : null)}
                   placeholder="em branco = valor padrão do grupo" />
               </div>
               <div style={{ fontSize: 11, color: 'var(--text-hint)', marginTop: 8 }}>Isento <b>não gera cobrança</b> (ex.: goleiro, juiz, ou decisão do grupo). O valor individual sobrepõe o padrão.</div>

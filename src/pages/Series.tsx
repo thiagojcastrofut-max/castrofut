@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Plus, X, Swords, Star, ArrowLeft, Crown, Lock } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
+import { MoneyInput } from '../components/MoneyInput'
 
 interface Jog { id: string; nome: string; apelido: string | null; nivel_tecnico: number | null }
 interface SJ { id: string; jogador_id: string; time: string | null; ordem_pick: number | null; jogador?: Jog }
@@ -242,7 +243,7 @@ function ResultadoSerie({ s, chur, podeJuiz, podeGerir, nomeA, nomeB, onJogo, on
             </div>
           ) : podeGerir ? (
             <div style={{ display: 'flex', gap: 8, justifyContent: 'center', alignItems: 'flex-end', flexWrap: 'wrap' }}>
-              <div><label className="label">Valor total do churrasco (R$)</label><input className="input" style={{ width: 160 }} value={valor} onChange={(e) => setValor(e.target.value)} placeholder="0,00" /></div>
+              <div><label className="label">Valor total do churrasco (R$)</label><MoneyInput style={{ width: 160 }} value={valor} onChange={setValor} placeholder="0,00" /></div>
               <button className="btn btn-primary" disabled={!valor} onClick={() => onChurrasco(parseFloat(valor.replace(',', '.')))}>Gerar cobrança</button>
             </div>
           ) : null}

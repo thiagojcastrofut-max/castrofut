@@ -4,6 +4,7 @@ import { Plus, Trash2, Send, X, CheckCircle2, Ban, FileText, FileSpreadsheet, Pe
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { exportarPDF, exportarExcel } from '../lib/report'
+import { MoneyInput } from '../components/MoneyInput'
 import type { Organizacao } from '../lib/types'
 
 const brl = (n: number | null | undefined) => (n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -336,7 +337,7 @@ function EditarPagamento({ p, onCancel, onSaved, onError }: { p: Pagamento; onCa
   return (
     <div className="card" style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-        <div><label className="label">Valor</label><input className="input" value={valor} onChange={(e) => setValor(e.target.value)} inputMode="decimal" /></div>
+        <div><label className="label">Valor</label><MoneyInput value={valor} onChange={setValor} /></div>
         <div><label className="label">Data</label><input className="input" type="date" value={data} onChange={(e) => setData(e.target.value)} /></div>
         <div><label className="label">Forma</label>
           <select className="input" value={forma} onChange={(e) => setForma(e.target.value)}>
@@ -437,7 +438,7 @@ function PagamentoModal({ m, orgId, mes, onClose }: { m: Mensalidade; orgId: str
   return (
     <Modal onClose={onClose} titulo={`Pagamento — ${m.jogador?.apelido || m.jogador?.nome || ''}`}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <div><label className="label">Valor (resta {brl(resta)})</label><input className="input" value={valor} onChange={(e) => setValor(e.target.value)} /></div>
+        <div><label className="label">Valor (resta {brl(resta)})</label><MoneyInput value={valor} onChange={setValor} /></div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
           <div><label className="label">Data</label><input className="input" type="date" value={data} onChange={(e) => setData(e.target.value)} /></div>
           <div><label className="label">Forma</label>
@@ -482,7 +483,7 @@ function Lancamentos({ orgId, podeGerir }: { orgId: string; podeGerir: boolean }
           <div><label className="label">Tipo</label><select className="input" value={form.tipo} onChange={(e) => setForm({ ...form, tipo: e.target.value })}><option value="despesa">Despesa</option><option value="receita">Receita</option></select></div>
           <div><label className="label">Categoria</label><input className="input" value={form.categoria} onChange={(e) => setForm({ ...form, categoria: e.target.value })} placeholder="Aluguel, arbitragem…" /></div>
           <div><label className="label">Descrição</label><input className="input" value={form.descricao} onChange={(e) => setForm({ ...form, descricao: e.target.value })} /></div>
-          <div><label className="label">Valor</label><input className="input" value={form.valor} onChange={(e) => setForm({ ...form, valor: e.target.value })} placeholder="0,00" /></div>
+          <div><label className="label">Valor</label><MoneyInput value={form.valor} onChange={(v) => setForm({ ...form, valor: v })} placeholder="0,00" /></div>
           <div><label className="label">Data</label><input className="input" type="date" value={form.data} onChange={(e) => setForm({ ...form, data: e.target.value })} /></div>
           <button className="btn btn-primary" disabled={add.isPending} onClick={() => add.mutate()}><Plus size={16} /> Lançar</button>
         </div>
@@ -533,7 +534,7 @@ function Config({ orgId, org, podeGerir }: { orgId: string; org?: Organizacao; p
         <div className="card" style={{ padding: 18 }}>
           <div style={{ fontWeight: 700, color: 'var(--text)', marginBottom: 12 }}>Mensalidade & Pix</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div><label className="label">Mensalidade padrão (R$)</label><input className="input" value={f.mensalidade_padrao} onChange={(e) => setF({ ...f, mensalidade_padrao: e.target.value })} placeholder="0,00" /></div>
+            <div><label className="label">Mensalidade padrão (R$)</label><MoneyInput value={f.mensalidade_padrao} onChange={(v) => setF({ ...f, mensalidade_padrao: v })} placeholder="0,00" /></div>
             <div><label className="label">Chave Pix</label><input className="input" value={f.pix_chave} onChange={(e) => setF({ ...f, pix_chave: e.target.value })} /></div>
             <div><label className="label">Titular do Pix</label><input className="input" value={f.pix_titular} onChange={(e) => setF({ ...f, pix_titular: e.target.value })} /></div>
             <div><label className="label">Banco</label><input className="input" value={f.banco} onChange={(e) => setF({ ...f, banco: e.target.value })} placeholder="C6 Bank" /></div>
@@ -547,7 +548,7 @@ function Config({ orgId, org, podeGerir }: { orgId: string; org?: Organizacao; p
           <div style={{ fontWeight: 700, color: 'var(--text)', marginBottom: 4 }}>Saldo inicial de caixa</div>
           <div style={{ fontSize: 12, color: 'var(--text-hint)', marginBottom: 12 }}>Já tinha dinheiro em caixa antes de usar o app? Lance aqui o valor de abertura — ele entra no “Saldo em caixa” do Resumo.</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div><label className="label">Valor em caixa (R$)</label><input className="input" value={sal.valor} onChange={(e) => setSal({ ...sal, valor: e.target.value })} placeholder="0,00" inputMode="decimal" /></div>
+            <div><label className="label">Valor em caixa (R$)</label><MoneyInput value={sal.valor} onChange={(v) => setSal({ ...sal, valor: v })} placeholder="0,00" /></div>
             <div><label className="label">Data de abertura</label><input className="input" type="date" value={sal.data} onChange={(e) => setSal({ ...sal, data: e.target.value })} /></div>
             <div><label className="label">Observação (opcional)</label><input className="input" value={sal.obs} onChange={(e) => setSal({ ...sal, obs: e.target.value })} placeholder="Ex.: saldo apurado na reunião de abertura" /></div>
             {msg3 && <div style={{ fontSize: 13, color: msg3 === 'Salvo!' ? 'var(--grass-light)' : 'var(--danger)' }}>{msg3}</div>}
@@ -560,9 +561,9 @@ function Config({ orgId, org, podeGerir }: { orgId: string; org?: Organizacao; p
           <div style={{ fontWeight: 700, color: 'var(--text)', marginBottom: 4 }}>Multas dos cartões</div>
           <div style={{ fontSize: 12, color: 'var(--text-hint)', marginBottom: 12 }}>Ao aplicar um cartão na partida, o valor vira débito na conta do jogador.</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div><label className="label">🟦 Cartão azul (R$)</label><input className="input" value={mul.azul} onChange={(e) => setMul({ ...mul, azul: e.target.value })} placeholder="0,00" /></div>
-            <div><label className="label">🟨 Cartão amarelo (R$)</label><input className="input" value={mul.amarelo} onChange={(e) => setMul({ ...mul, amarelo: e.target.value })} placeholder="0,00" /></div>
-            <div><label className="label">🟥 Cartão vermelho (R$)</label><input className="input" value={mul.vermelho} onChange={(e) => setMul({ ...mul, vermelho: e.target.value })} placeholder="0,00" /></div>
+            <div><label className="label">🟦 Cartão azul (R$)</label><MoneyInput value={mul.azul} onChange={(v) => setMul({ ...mul, azul: v })} placeholder="0,00" /></div>
+            <div><label className="label">🟨 Cartão amarelo (R$)</label><MoneyInput value={mul.amarelo} onChange={(v) => setMul({ ...mul, amarelo: v })} placeholder="0,00" /></div>
+            <div><label className="label">🟥 Cartão vermelho (R$)</label><MoneyInput value={mul.vermelho} onChange={(v) => setMul({ ...mul, vermelho: v })} placeholder="0,00" /></div>
             {msg2 && <div style={{ fontSize: 13, color: msg2 === 'Salvo!' ? 'var(--grass-light)' : 'var(--danger)' }}>{msg2}</div>}
             <button className="btn btn-primary" disabled={salvarMultas.isPending} onClick={() => salvarMultas.mutate()}>{salvarMultas.isPending ? 'Salvando…' : 'Salvar multas'}</button>
           </div>
