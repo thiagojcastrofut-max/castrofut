@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { AuthShell } from '../components/AuthShell'
 import { PasswordInput } from '../components/PasswordInput'
@@ -14,8 +14,10 @@ const PES: { v: Pe; l: string }[] = [
 ]
 
 export default function Cadastro() {
+  const [params] = useSearchParams()
+  const slugConvite = params.get('g')
   const [bootstrap, setBootstrap] = useState<boolean | null>(null)
-  const [orgs, setOrgs] = useState<{ id: string; nome: string }[]>([])
+  const [orgs, setOrgs] = useState<{ id: string; nome: string; slug?: string }[]>([])
   const [form, setForm] = useState({
     nome: '', email: '', telefone: '', senha: '', org_id: '',
     posicao_principal: '' as Posicao | '', posicao_secundaria: '' as Posicao | '', pe_dominante: '' as Pe | '', nascimento: '',
@@ -28,13 +30,21 @@ export default function Cadastro() {
     Promise.all([supabase.rpc('precisa_bootstrap'), supabase.rpc('orgs_para_cadastro')]).then(
       ([boot, lista]) => {
         setBootstrap(boot.data === true)
-        if (Array.isArray(lista.data)) setOrgs(lista.data as { id: string; nome: string }[])
+        if (Array.isArray(lista.data)) {
+          const arr = lista.data as { id: string; nome: string; slug?: string }[]
+          setOrgs(arr)
+          if (slugConvite) {
+            const achou = arr.find((o) => o.slug === slugConvite)
+            if (achou) setForm((f) => ({ ...f, org_id: achou.id }))
+          }
+        }
       },
     )
-  }, [])
+  }, [slugConvite])
 
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setForm((f) => ({ ...f, [k]: e.target.value }))
+  const grupoConvite = slugConvite ? orgs.find((o) => o.slug === slugConvite) : undefined
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -107,10 +117,14 @@ export default function Cadastro() {
     <AuthShell titulo="Criar conta" subtitulo="Preencha seus dados — a comissão valida seu acesso">
       <form onSubmit={onSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <Campo label="Grupo">
-          <select className="input" value={form.org_id} onChange={set('org_id')} required>
-            <option value="">Selecione o grupo…</option>
-            {orgs.map((o) => <option key={o.id} value={o.id}>{o.nome}</option>)}
-          </select>
+          {grupoConvite ? (
+            <div className="input" style={{ display: 'flex', alignItems: 'center', fontWeight: 600 }}>{grupoConvite.nome}</div>
+          ) : (
+            <select className="input" value={form.org_id} onChange={set('org_id')} required>
+              <option value="">Selecione o grupo…</option>
+              {orgs.map((o) => <option key={o.id} value={o.id}>{o.nome}</option>)}
+            </select>
+          )}
         </Campo>
         <Campo label="Nome completo"><input className="input" value={form.nome} onChange={set('nome')} required /></Campo>
         <Campo label="E-mail"><input className="input" type="email" value={form.email} onChange={set('email')} required /></Campo>

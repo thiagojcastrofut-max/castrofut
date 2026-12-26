@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Ban, RotateCcw } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
+import { InviteLink } from '../components/InviteLink'
 import type { Papel } from '../lib/types'
 
 interface MembroRow {
@@ -23,7 +24,8 @@ const FUNCOES: { v: Papel; l: string }[] = [
 ]
 
 export default function Membros() {
-  const { orgId, usuario, temPapel } = useAuth()
+  const { orgId, usuario, temPapel, membros } = useAuth()
+  const org = membros.find((m) => m.org_id === orgId)?.organizacao
   const qc = useQueryClient()
   const podeVer = temPapel('admin_geral', 'comissao')
   const podeDefinir = temPapel('admin_geral') // super-admin incluso
@@ -64,6 +66,8 @@ export default function Membros() {
       <p style={{ color: 'var(--text-muted)', fontSize: 14, margin: '0 0 18px' }}>
         Todos são jogadores. Aqui você define quem tem uma <b>função extra</b> (comissão, tesoureiro, juiz, administrador).
       </p>
+
+      {org?.slug && <InviteLink nome={org.nome} slug={org.slug} />}
 
       {isLoading && <Aviso t="Carregando…" />}
       {error && <Aviso t={'Erro: ' + (error as Error).message} />}
