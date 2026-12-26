@@ -102,9 +102,9 @@ function StatusBadge({ s }: { s: string }) {
 
 /* ===================== Gestão (admin/tesoureiro/comissão) ===================== */
 function Gestao({ orgId, org, podeGerir }: { orgId: string; org?: Organizacao; podeGerir: boolean }) {
-  const [aba, setAba] = useState<'resumo' | 'mensalidades' | 'debitos' | 'lancamentos' | 'relatorios' | 'config'>('mensalidades')
+  const [aba, setAba] = useState<'resumo' | 'mensalidades' | 'inadimplentes' | 'debitos' | 'lancamentos' | 'relatorios' | 'config'>('mensalidades')
   const abas = [
-    ['resumo', 'Resumo'], ['mensalidades', 'Mensalidades'], ['debitos', 'Cartões / Débitos'], ['lancamentos', 'Receitas / Despesas'], ['relatorios', 'Relatórios'], ['config', 'Configuração'],
+    ['resumo', 'Resumo'], ['mensalidades', 'Mensalidades'], ['inadimplentes', 'Inadimplentes'], ['debitos', 'Cartões / Débitos'], ['lancamentos', 'Receitas / Despesas'], ['relatorios', 'Relatórios'], ['config', 'Configuração'],
   ] as const
   return (
     <div>
@@ -116,6 +116,7 @@ function Gestao({ orgId, org, podeGerir }: { orgId: string; org?: Organizacao; p
       </div>
       {aba === 'resumo' && <Resumo orgId={orgId} org={org} />}
       {aba === 'mensalidades' && <Mensalidades orgId={orgId} org={org} podeGerir={podeGerir} />}
+      {aba === 'inadimplentes' && <Inadimplentes orgId={orgId} org={org} />}
       {aba === 'debitos' && <Debitos orgId={orgId} podeGerir={podeGerir} />}
       {aba === 'lancamentos' && <Lancamentos orgId={orgId} podeGerir={podeGerir} />}
       {aba === 'relatorios' && <Relatorios orgId={orgId} grupo={org?.nome} />}
@@ -347,6 +348,69 @@ function EditarPagamento({ p, onCancel, onSaved, onError }: { p: Pagamento; onCa
       <div style={{ display: 'flex', gap: 8 }}>
         <button className="btn btn-primary" style={{ flex: 1 }} disabled={salvar.isPending} onClick={() => salvar.mutate()}>{salvar.isPending ? 'Salvando…' : 'Salvar'}</button>
         <button className="btn btn-outline" onClick={onCancel}>Cancelar</button>
+      </div>
+    </div>
+  )
+}
+
+/* ===================== Inadimplentes (consolidado por jogador, vários meses) ===================== */
+function Inadimplentes({ orgId, org }: { orgId: string; org?: Organizacao }) {
+  const { data, isLoading } = useQuery({
+    queryKey: ['inadimplentes', orgId], enabled: !!orgId,
+    queryFn: async (): Promise<Mensalidade[]> => (await supabase.from('mensalidades')
+      .select('id,competencia,valor,desconto,valor_pago,status,jogador_id, jogador:jogadores(nome,apelido,telefone)')
+      .eq('org_id', orgId).in('status', ['aberta', 'parcial'])).data as unknown as Mensalidade[] || [],
+  })
+  const grupos = useMemo(() => {
+    const map = new Map<string, { jogador?: Mensalidade['jogador']; itens: Mensalidade[]; total: number }>()
+    for (const m of data || []) {
+      const resta = m.valor - m.desconto - m.valor_pago
+      if (resta <= 0) continue
+      const g = map.get(m.jogador_id) || { jogador: m.jogador, itens: [], total: 0 }
+      g.itens.push(m); g.total += resta
+      map.set(m.jogador_id, g)
+    }
+    return [...map.values()]
+      .map((g) => ({ ...g, itens: g.itens.sort((a, b) => a.competencia.localeCompare(b.competencia)) }))
+      .sort((a, b) => b.total - a.total)
+  }, [data])
+  const totalGeral = grupos.reduce((s, g) => s + g.total, 0)
+
+  if (isLoading) return <div className="card" style={{ padding: 16, color: 'var(--text-muted)' }}>Carregando…</div>
+  if (grupos.length === 0) return <div className="card" style={{ padding: 16, color: 'var(--text-muted)' }}>Nenhum inadimplente. 🎉</div>
+  return (
+    <div>
+      <div className="card" style={{ padding: '10px 14px', marginBottom: 12, display: 'flex', justifyContent: 'space-between' }}>
+        <span style={{ color: 'var(--text-muted)', fontSize: 13 }}>{grupos.length} jogador(es) devendo · total</span>
+        <b style={{ color: 'var(--warn)' }}>{brl(totalGeral)}</b>
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {grupos.map((g, i) => {
+          const nome = g.jogador?.apelido || g.jogador?.nome || '—'
+          return (
+            <div key={i} className="card" style={{ padding: 12, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <div style={{ flex: 1, minWidth: 180 }}>
+                <div style={{ fontWeight: 700, color: 'var(--text)' }}>{nome}</div>
+                <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginTop: 4 }}>
+                  {g.itens.map((m) => (
+                    <span key={m.id} className="badge" style={{ background: 'rgba(245,158,11,.15)', color: 'var(--warn)', fontSize: 11 }}>
+                      {labelMes(m.competencia)} · {brl(m.valor - m.desconto - m.valor_pago)}
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <div style={{ textAlign: 'right' }}>
+                <div style={{ fontSize: 11, color: 'var(--text-hint)' }}>{g.itens.length} mês(es)</div>
+                <b style={{ color: 'var(--text)' }}>{brl(g.total)}</b>
+              </div>
+              {g.jogador?.telefone && (
+                <a className="btn btn-primary" style={{ padding: '7px 11px' }} href={waLink(g.jogador.telefone, msgCobrancaMulti(nome, g.itens, g.total, org))} target="_blank" rel="noreferrer" title="Cobrar tudo no WhatsApp">
+                  <Send size={14} /> Cobrar
+                </a>
+              )}
+            </div>
+          )
+        })}
       </div>
     </div>
   )
@@ -643,6 +707,12 @@ function msgCobranca(m: Mensalidade, org?: Organizacao) {
   const nome = m.jogador?.apelido || m.jogador?.nome || ''
   return `Olá, ${nome}! Tudo bem?\n\nLembrete da mensalidade do futebol referente a ${labelMes(m.competencia)}.\nValor: ${brl(resta)}.` +
     (m.vencimento ? `\nVencimento: ${new Date(m.vencimento).toLocaleDateString('pt-BR')}.` : '') +
+    (org?.pix_chave ? `\n\nChave Pix: ${org.pix_chave}${org.pix_titular ? ` (${org.pix_titular})` : ''}${org.banco ? `\nBanco: ${org.banco}` : ''}` : '') +
+    `\n\nApós o pagamento, favor encaminhar o comprovante. Obrigado!`
+}
+function msgCobrancaMulti(nome: string, itens: Mensalidade[], total: number, org?: Organizacao) {
+  const linhas = itens.map((m) => `• ${labelMes(m.competencia)}: ${brl(m.valor - m.desconto - m.valor_pago)}`).join('\n')
+  return `Olá, ${nome}! Tudo bem?\n\nVocê tem ${itens.length} mensalidade(s) em aberto no futebol:\n${linhas}\n\nTotal: ${brl(total)}.` +
     (org?.pix_chave ? `\n\nChave Pix: ${org.pix_chave}${org.pix_titular ? ` (${org.pix_titular})` : ''}${org.banco ? `\nBanco: ${org.banco}` : ''}` : '') +
     `\n\nApós o pagamento, favor encaminhar o comprovante. Obrigado!`
 }
