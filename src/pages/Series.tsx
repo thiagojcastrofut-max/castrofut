@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Plus, X, Swords, Star, ArrowLeft, Crown, Lock } from 'lucide-react'
+import { Plus, X, Swords, Star, ArrowLeft, Crown, Lock, CalendarDays, Clock, MapPin, RotateCcw, Ban, Users } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { MoneyInput } from '../components/MoneyInput'
@@ -117,8 +117,6 @@ function Draft({ serieId, onVoltar }: { serieId: string; onVoltar: () => void })
     queryKey: ['churrasco', serieId], enabled: !!serieId,
     queryFn: async () => (await supabase.from('churrascos').select('*').eq('serie_id', serieId).maybeSingle()).data as Churrasco | null,
   })
-  const regJogo = useMutation({ mutationFn: async (v: 'a' | 'b') => { const { error } = await supabase.rpc('registrar_jogo_serie', { p_serie_id: serieId, p_vencedor: v }); if (error) throw error }, onSuccess: () => qc.invalidateQueries({ queryKey: ['serie', serieId] }), onError: (e) => alert((e as Error).message) })
-  const desfazer = useMutation({ mutationFn: async () => { const { error } = await supabase.rpc('desfazer_jogo_serie', { p_serie_id: serieId }); if (error) throw error }, onSuccess: () => qc.invalidateQueries({ queryKey: ['serie', serieId] }), onError: (e) => alert((e as Error).message) })
   const criarChur = useMutation({ mutationFn: async (valor: number) => { const { error } = await supabase.rpc('criar_churrasco', { p_serie_id: serieId, p_valor: valor }); if (error) throw error }, onSuccess: () => qc.invalidateQueries({ queryKey: ['churrasco', serieId] }), onError: (e) => alert((e as Error).message) })
   const podeJuiz = pode('sumula')
 
@@ -240,47 +238,71 @@ function Draft({ serieId, onVoltar }: { serieId: string; onVoltar: () => void })
       )}
 
       {!draft && (
-        <ResultadoSerie s={s} chur={chur || null} podeJuiz={podeJuiz} podeGerir={podeGerir} nomeA={nomeA} nomeB={nomeB}
-          onJogo={(v) => regJogo.mutate(v)} onDesfazer={() => desfazer.mutate()} onChurrasco={(v) => criarChur.mutate(v)} />
+        <ResultadoSerie serieId={serieId} s={s} chur={chur || null} podeJuiz={podeJuiz} podeGerir={podeGerir} nomeA={nomeA} nomeB={nomeB}
+          onChurrasco={(v) => criarChur.mutate(v)} />
       )}
     </div>
   )
 }
 
-function ResultadoSerie({ s, chur, podeJuiz, podeGerir, nomeA, nomeB, onJogo, onDesfazer, onChurrasco }: {
-  s: Serie; chur: Churrasco | null; podeJuiz: boolean; podeGerir: boolean; nomeA: string; nomeB: string
-  onJogo: (v: 'a' | 'b') => void; onDesfazer: () => void; onChurrasco: (valor: number) => void
+interface JogoAberto { id: string; data: string; hora: string | null; local: string | null; placar_a: number | null; placar_b: number | null; presencas?: { status: string }[] }
+interface JogoHist { id: string; numero: number; vencedor: string; penaltis: boolean; placar_a: number | null; placar_b: number | null; partida_id: string | null }
+
+const diaSem = (d: string) => new Date(d + 'T00:00').toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' })
+
+function ResultadoSerie({ serieId, s, chur, podeJuiz, podeGerir, nomeA, nomeB, onChurrasco }: {
+  serieId: string; s: Serie; chur: Churrasco | null; podeJuiz: boolean; podeGerir: boolean; nomeA: string; nomeB: string
+  onChurrasco: (valor: number) => void
 }) {
+  const qc = useQueryClient()
   const [valor, setValor] = useState('')
+  const [novo, setNovo] = useState({ data: '', hora: '', local: '' })
   const encerrada = s.status === 'encerrada'
-  const jogos = s.vitorias_a + s.vitorias_b
   const campeaTxt = s.vencedor === 'a' ? nomeA : nomeB
   const perdedoraTxt = s.vencedor === 'a' ? nomeB : nomeA
+  const nomeV = (v: string) => (v === 'a' ? nomeA : nomeB)
+
+  const inv = () => {
+    qc.invalidateQueries({ queryKey: ['serie', serieId] })
+    qc.invalidateQueries({ queryKey: ['serie-jogo-aberto', serieId] })
+    qc.invalidateQueries({ queryKey: ['serie-hist', serieId] })
+  }
+  const { data: aberto } = useQuery({
+    queryKey: ['serie-jogo-aberto', serieId], enabled: !encerrada,
+    queryFn: async (): Promise<JogoAberto | null> => (await supabase.from('partidas').select('id,data,hora,local,placar_a,placar_b,presencas(status)').eq('serie_id', serieId).eq('status', 'agendada').order('data').limit(1)).data?.[0] as JogoAberto || null,
+  })
+  const { data: hist } = useQuery({
+    queryKey: ['serie-hist', serieId], enabled: !!serieId,
+    queryFn: async (): Promise<JogoHist[]> => (await supabase.from('series_jogos').select('id,numero,vencedor,penaltis,placar_a,placar_b,partida_id').eq('serie_id', serieId).order('numero')).data as JogoHist[] || [],
+  })
+
+  const agendar = useMutation({ mutationFn: async () => { const { error } = await supabase.rpc('agendar_jogo_serie', { p_serie_id: serieId, p_data: novo.data, p_hora: novo.hora || null, p_local: novo.local || null }); if (error) throw error }, onSuccess: () => { setNovo({ data: '', hora: '', local: '' }); inv() }, onError: (e) => alert((e as Error).message) })
+  const encerrar = useMutation({ mutationFn: async (pen?: 'a' | 'b') => { const { error } = await supabase.rpc('encerrar_jogo_serie', { p_partida_id: aberto!.id, p_penaltis_vencedor: pen || null }); if (error) throw error }, onSuccess: inv, onError: (e) => alert((e as Error).message) })
+  const cancelar = useMutation({ mutationFn: async () => { const { error } = await supabase.rpc('cancelar_jogo_serie', { p_partida_id: aberto!.id }); if (error) throw error }, onSuccess: inv, onError: (e) => alert((e as Error).message) })
+  const reabrir = useMutation({ mutationFn: async (pid: string) => { const { error } = await supabase.rpc('reabrir_jogo_serie', { p_partida_id: pid }); if (error) throw error }, onSuccess: inv, onError: (e) => alert((e as Error).message) })
+
+  const pa = aberto?.placar_a || 0, pb = aberto?.placar_b || 0
+  const empate = pa === pb
+  const confirmados = (aberto?.presencas || []).filter((x) => x.status === 'confirmado').length
+
   return (
-    <div className="card" style={{ padding: 16 }}>
-      <div style={{ textAlign: 'center', marginBottom: 12 }}>
-        <div style={{ fontSize: 11, color: 'var(--text-hint)' }}>Série · melhor de {s.formato} (precisa {s.vitorias_necessarias})</div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      {/* Placar da série */}
+      <div className="card" style={{ padding: 16, textAlign: 'center' }}>
+        <div style={{ fontSize: 11, color: 'var(--text-hint)' }}>Série · melhor de {s.formato} (campeão com {s.vitorias_necessarias} vitórias)</div>
         <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--text)' }}>
           {nomeA} <span style={{ color: 'var(--grass-light)' }}>{s.vitorias_a}</span> × <span style={{ color: 'var(--grass-light)' }}>{s.vitorias_b}</span> {nomeB}
         </div>
-        <div style={{ fontSize: 11, color: 'var(--text-hint)' }}>{jogos} jogo(s) disputado(s)</div>
       </div>
 
-      {!encerrada && podeJuiz && (
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
-          <button className="btn btn-primary" onClick={() => onJogo('a')}>{nomeA} venceu</button>
-          <button className="btn btn-primary" onClick={() => onJogo('b')}>{nomeB} venceu</button>
-          {jogos > 0 && <button className="btn btn-ghost" onClick={onDesfazer}>Desfazer último</button>}
-        </div>
-      )}
-
+      {/* Campeã + churrasco */}
       {encerrada && (
-        <div style={{ textAlign: 'center' }}>
+        <div className="card" style={{ padding: 16, textAlign: 'center' }}>
           <div style={{ fontSize: 18, fontWeight: 800, color: '#f5c518', marginBottom: 2 }}>🏆 Campeã: {campeaTxt}</div>
           <div style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 14 }}>🍖 Churrasco por conta do {perdedoraTxt}</div>
           {chur ? (
             <div className="badge" style={{ background: 'rgba(15,138,60,.15)', color: 'var(--grass-light)' }}>
-              Churrasco lançado: {(chur.valor_total || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} — dividido entre o {perdedoraTxt} (ver Financeiro → Cartões/Débitos)
+              Churrasco lançado: {(chur.valor_total || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} — dividido no {perdedoraTxt} (ver Financeiro)
             </div>
           ) : podeGerir ? (
             <div style={{ display: 'flex', gap: 8, justifyContent: 'center', alignItems: 'flex-end', flexWrap: 'wrap' }}>
@@ -288,6 +310,81 @@ function ResultadoSerie({ s, chur, podeJuiz, podeGerir, nomeA, nomeB, onJogo, on
               <button className="btn btn-primary" disabled={!valor} onClick={() => onChurrasco(parseFloat(valor.replace(',', '.')))}>Gerar cobrança</button>
             </div>
           ) : null}
+        </div>
+      )}
+
+      {/* Jogo da semana (em andamento) */}
+      {!encerrada && aberto && (
+        <div className="card" style={{ padding: 16 }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-hint)', textTransform: 'uppercase', marginBottom: 6 }}>Jogo da semana</div>
+          <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 13, color: 'var(--text-muted)', marginBottom: 8 }}>
+            <span style={{ textTransform: 'capitalize' }}><CalendarDays size={13} style={{ verticalAlign: 'middle' }} /> {diaSem(aberto.data)}</span>
+            {aberto.hora && <span><Clock size={13} style={{ verticalAlign: 'middle' }} /> {aberto.hora.slice(0, 5)}</span>}
+            {aberto.local && <span><MapPin size={13} style={{ verticalAlign: 'middle' }} /> {aberto.local}</span>}
+            <span><Users size={13} style={{ verticalAlign: 'middle' }} /> {confirmados} confirmado(s)</span>
+          </div>
+          <div style={{ textAlign: 'center', fontSize: 20, fontWeight: 800, color: 'var(--text)', margin: '6px 0 10px' }}>
+            {nomeA} <span style={{ color: 'var(--grass-light)' }}>{pa}</span> × <span style={{ color: 'var(--grass-light)' }}>{pb}</span> {nomeB}
+          </div>
+          <p style={{ fontSize: 12, color: 'var(--text-hint)', margin: '0 0 10px', lineHeight: 1.5 }}>
+            Os jogadores confirmam presença na aba <b>Partidas</b> (e recebem o aviso). O juiz lança a súmula (gols/cartões) lá — o placar acima vem dela.
+          </p>
+          {podeJuiz && !empate && (
+            <button className="btn btn-primary" style={{ width: '100%' }} disabled={encerrar.isPending} onClick={() => { if (confirm(`Encerrar o jogo? Vencedor pelo placar: ${pa > pb ? nomeA : nomeB}.`)) encerrar.mutate(undefined) }}>
+              Encerrar jogo — venceu {pa > pb ? nomeA : nomeB}
+            </button>
+          )}
+          {podeJuiz && empate && (
+            <div>
+              <div style={{ fontSize: 12.5, color: 'var(--warn)', marginBottom: 6, textAlign: 'center' }}>Empate no placar — defina o vencedor nos pênaltis:</div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button className="btn btn-primary" style={{ flex: 1 }} disabled={encerrar.isPending} onClick={() => encerrar.mutate('a')}>{nomeA} (pênaltis)</button>
+                <button className="btn btn-primary" style={{ flex: 1 }} disabled={encerrar.isPending} onClick={() => encerrar.mutate('b')}>{nomeB} (pênaltis)</button>
+              </div>
+            </div>
+          )}
+          {podeGerir && (
+            <button className="btn btn-ghost" style={{ width: '100%', marginTop: 8, color: 'var(--danger)' }} disabled={cancelar.isPending} onClick={() => { if (confirm('Cancelar este jogo da semana?')) cancelar.mutate() }}>
+              <Ban size={15} /> Cancelar jogo
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Agendar próximo jogo */}
+      {!encerrada && !aberto && (
+        podeGerir ? (
+          <div className="card" style={{ padding: 16 }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-hint)', textTransform: 'uppercase', marginBottom: 10 }}>Agendar jogo da semana</div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+              <div><label className="label">Data</label><input className="input" type="date" style={{ width: 150 }} value={novo.data} onChange={(e) => setNovo((v) => ({ ...v, data: e.target.value }))} /></div>
+              <div><label className="label">Hora</label><input className="input" type="time" style={{ width: 110 }} value={novo.hora} onChange={(e) => setNovo((v) => ({ ...v, hora: e.target.value }))} /></div>
+              <div style={{ flex: 1, minWidth: 140 }}><label className="label">Local</label><input className="input" value={novo.local} onChange={(e) => setNovo((v) => ({ ...v, local: e.target.value }))} placeholder="Opcional" /></div>
+              <button className="btn btn-primary" disabled={!novo.data || agendar.isPending} onClick={() => agendar.mutate()}><Plus size={16} /> Agendar</button>
+            </div>
+            <p style={{ fontSize: 11.5, color: 'var(--text-hint)', margin: '8px 0 0' }}>Vira uma partida: os jogadores confirmam presença e recebem o aviso 4 dias antes.</p>
+          </div>
+        ) : (
+          <div className="card" style={{ padding: 14, fontSize: 13, color: 'var(--text-muted)', textAlign: 'center' }}>Aguardando a comissão agendar o próximo jogo.</div>
+        )
+      )}
+
+      {/* Histórico de jogos */}
+      {hist && hist.length > 0 && (
+        <div className="card" style={{ padding: 14 }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-hint)', textTransform: 'uppercase', marginBottom: 8 }}>Jogos</div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {hist.map((g, i) => (
+              <div key={g.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, background: 'var(--bg-elev)', borderRadius: 7, padding: '7px 10px' }}>
+                <span style={{ color: 'var(--text-hint)', fontWeight: 700 }}>{g.numero}º</span>
+                <span style={{ flex: 1, color: 'var(--text)' }}>{nomeA} {g.placar_a ?? 0} × {g.placar_b ?? 0} {nomeB}</span>
+                <span style={{ color: 'var(--grass-light)', fontWeight: 700 }}>🏆 {nomeV(g.vencedor)}{g.penaltis ? ' (pên.)' : ''}</span>
+                {podeJuiz && !encerrada && !aberto && i === hist.length - 1 && g.partida_id && (
+                  <button className="btn btn-ghost" style={{ padding: 3 }} title="Reabrir este jogo" onClick={() => { if (confirm('Reabrir o último jogo? Ele volta a ficar em aberto.')) reabrir.mutate(g.partida_id!) }}><RotateCcw size={14} /></button>
+                )}
+              </div>
+            ))}
+          </div>
         </div>
       )}
     </div>
