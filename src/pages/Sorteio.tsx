@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Plus, X, Shuffle, Star, ArrowLeft, Scale } from 'lucide-react'
+import { Plus, X, Shuffle, Star, ArrowLeft, Scale, Crown } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 
 interface Jog { id: string; nome: string; apelido: string | null; nivel_tecnico: number | null; posicao_principal: string | null }
-interface SJ { id: string; jogador_id: string; time: string | null; jogador?: Jog }
-interface Sort { id: string; org_id: string; nome: string | null; num_times: number; criterio: string; criado_em: string }
+interface SJ { id: string; jogador_id: string; time: string | null; capitao?: boolean; jogador?: Jog }
+interface Sort { id: string; org_id: string; nome: string | null; num_times: number; criterio: string; criado_em: string; times_nomes?: Record<string, string> | null }
 const apel = (j?: Jog) => j?.apelido || j?.nome || '—'
 const letras = (n: number) => Array.from({ length: n }, (_, i) => String.fromCharCode(97 + i))
 
@@ -59,10 +59,13 @@ function Board({ sorteioId, onVoltar, podeGerir }: { sorteioId: string; onVoltar
   const inv = () => qc.invalidateQueries({ queryKey: ['sorteio', sorteioId] })
   const re = useMutation({ mutationFn: async (crit: string) => { const { error } = await supabase.rpc('re_sortear', { p_sorteio_id: sorteioId, p_criterio: crit }); if (error) throw error }, onSuccess: inv, onError: (e) => alert((e as Error).message) })
   const mover = useMutation({ mutationFn: async ({ jid, time }: { jid: string; time: string }) => { const { error } = await supabase.rpc('mover_sorteio', { p_sorteio_id: sorteioId, p_jogador_id: jid, p_time: time }); if (error) throw error }, onSuccess: inv, onError: (e) => alert((e as Error).message) })
+  const renomear = useMutation({ mutationFn: async ({ time, nome }: { time: string; nome: string }) => { const { error } = await supabase.rpc('definir_nome_time_sorteio', { p_sorteio_id: sorteioId, p_time: time, p_nome: nome }); if (error) throw error }, onSuccess: inv, onError: (e) => alert((e as Error).message) })
+  const capitao = useMutation({ mutationFn: async (jid: string) => { const { error } = await supabase.rpc('definir_capitao_sorteio', { p_sorteio_id: sorteioId, p_jogador_id: jid }); if (error) throw error }, onSuccess: inv, onError: (e) => alert((e as Error).message) })
 
   if (!data?.s) return <div className="card" style={{ padding: 16, color: 'var(--text-muted)' }}>Carregando…</div>
   const { s, js } = data
   const times = letras(s.num_times)
+  const nomeTime = (t: string) => s.times_nomes?.[t] || `Time ${t.toUpperCase()}`
   const soma = (t: string) => js.filter((x) => x.time === t).reduce((acc, x) => acc + (x.jogador?.nivel_tecnico || 0), 0)
   const doTime = (t: string) => js.filter((x) => x.time === t).sort((a, b) => (b.jogador?.nivel_tecnico || 0) - (a.jogador?.nivel_tecnico || 0))
 
@@ -82,14 +85,30 @@ function Board({ sorteioId, onVoltar, podeGerir }: { sorteioId: string; onVoltar
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
         {times.map((t) => (
           <div key={t} className="card" style={{ padding: 12, flex: 1, minWidth: 150 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-              <b style={{ color: 'var(--text)' }}>Time {t.toUpperCase()}</b>
-              <span style={{ fontSize: 11, color: 'var(--text-hint)' }}>{doTime(t).length} · <Star size={10} style={{ fill: '#f5c518', color: '#f5c518' }} /> {soma(t)}</span>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, marginBottom: 8 }}>
+              {podeGerir ? (
+                <input
+                  key={t + (s.times_nomes?.[t] || '')}
+                  defaultValue={s.times_nomes?.[t] || ''}
+                  placeholder={`Time ${t.toUpperCase()}`}
+                  onBlur={(e) => { const v = e.target.value.trim(); if (v !== (s.times_nomes?.[t] || '')) renomear.mutate({ time: t, nome: v }) }}
+                  style={{ flex: 1, minWidth: 0, background: 'transparent', border: 'none', borderBottom: '1px dashed var(--border-strong)', color: 'var(--text)', fontWeight: 700, fontSize: 14, padding: '2px 0' }}
+                />
+              ) : (
+                <b style={{ color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nomeTime(t)}</b>
+              )}
+              <span style={{ fontSize: 11, color: 'var(--text-hint)', whiteSpace: 'nowrap' }}>{doTime(t).length} · <Star size={10} style={{ fill: '#f5c518', color: '#f5c518' }} /> {soma(t)}</span>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
               {doTime(t).map((x) => (
                 <div key={x.id} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--text)', background: 'var(--bg-elev)', borderRadius: 7, padding: '6px 8px' }}>
-                  <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{x.jogador?.posicao_principal === 'goleiro' ? '🧤 ' : ''}{apel(x.jogador)}</span>
+                  {podeGerir ? (
+                    <button onClick={() => capitao.mutate(x.jogador_id)} title={x.capitao ? 'Remover capitão' : 'Tornar capitão'}
+                      style={{ display: 'flex', background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: x.capitao ? '#f5c518' : 'var(--text-hint)' }}>
+                      <Crown size={14} style={x.capitao ? { fill: '#f5c518' } : undefined} />
+                    </button>
+                  ) : x.capitao && <Crown size={14} style={{ fill: '#f5c518', color: '#f5c518' }} />}
+                  <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontWeight: x.capitao ? 700 : 400 }}>{x.jogador?.posicao_principal === 'goleiro' ? '🧤 ' : ''}{apel(x.jogador)}</span>
                   <span style={{ fontSize: 11, color: '#f5c518' }}>★{x.jogador?.nivel_tecnico || 0}</span>
                   {podeGerir && times.length > 1 && (
                     <div style={{ display: 'flex', gap: 3 }}>
@@ -106,7 +125,7 @@ function Board({ sorteioId, onVoltar, podeGerir }: { sorteioId: string; onVoltar
           </div>
         ))}
       </div>
-      {podeGerir && <p style={{ fontSize: 11.5, color: 'var(--text-hint)', marginTop: 12 }}>Dica: use os botões de letra em cada jogador para ajustar os times e deixar competitivo.</p>}
+      {podeGerir && <p style={{ fontSize: 11.5, color: 'var(--text-hint)', marginTop: 12 }}>Dica: toque no nome do time para renomear, na <Crown size={11} style={{ verticalAlign: 'middle' }} /> para definir o capitão e nos botões de letra para mover jogadores.</p>}
     </div>
   )
 }
