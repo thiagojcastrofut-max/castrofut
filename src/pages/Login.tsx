@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { AuthShell } from '../components/AuthShell'
+import { PasswordInput } from '../components/PasswordInput'
 
 export default function Login() {
   const { entrar } = useAuth()
@@ -32,7 +33,7 @@ export default function Login() {
         </div>
         <div>
           <label className="label">Senha</label>
-          <input className="input" type="password" autoComplete="current-password" value={senha} onChange={(e) => setSenha(e.target.value)} required />
+          <PasswordInput autoComplete="current-password" value={senha} onChange={(e) => setSenha(e.target.value)} required />
         </div>
         {erro && <div style={{ color: 'var(--danger)', fontSize: 13 }}>{erro}</div>}
         <button className="btn btn-primary" type="submit" disabled={carregando}>
@@ -50,5 +51,7 @@ export default function Login() {
 function traduzErro(msg: string) {
   if (/invalid login credentials/i.test(msg)) return 'E-mail ou senha incorretos.'
   if (/email not confirmed/i.test(msg)) return 'Confirme seu e-mail antes de entrar.'
+  if (/failed to fetch|networkerror|load failed/i.test(msg))
+    return 'Sem conexão com o servidor. Verifique sua internet ou se o serviço está ativo e tente de novo.'
   return msg
 }

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { AuthShell } from '../components/AuthShell'
+import { PasswordInput } from '../components/PasswordInput'
 import type { Posicao, Pe } from '../lib/types'
 
 const POSICOES: { v: Posicao; l: string }[] = [
@@ -90,7 +91,7 @@ export default function Cadastro() {
           <Campo label="Nome completo"><input className="input" value={form.nome} onChange={set('nome')} required /></Campo>
           <Campo label="E-mail"><input className="input" type="email" value={form.email} onChange={set('email')} required /></Campo>
           <Campo label="Telefone (WhatsApp)"><input className="input" value={form.telefone} onChange={set('telefone')} placeholder="(31) 9...." /></Campo>
-          <Campo label="Senha"><input className="input" type="password" value={form.senha} onChange={set('senha')} required minLength={6} /></Campo>
+          <Campo label="Senha"><PasswordInput value={form.senha} onChange={set('senha')} required minLength={6} /></Campo>
           {erro && <div style={{ color: 'var(--danger)', fontSize: 13 }}>{erro}</div>}
           <button className="btn btn-primary" type="submit" disabled={carregando}>{carregando ? 'Criando…' : 'Criar administrador'}</button>
         </form>
@@ -114,7 +115,7 @@ export default function Cadastro() {
         <Campo label="Nome completo"><input className="input" value={form.nome} onChange={set('nome')} required /></Campo>
         <Campo label="E-mail"><input className="input" type="email" value={form.email} onChange={set('email')} required /></Campo>
         <Campo label="Telefone (WhatsApp)"><input className="input" value={form.telefone} onChange={set('telefone')} placeholder="(31) 9...." /></Campo>
-        <Campo label="Senha"><input className="input" type="password" value={form.senha} onChange={set('senha')} required minLength={6} /></Campo>
+        <Campo label="Senha"><PasswordInput value={form.senha} onChange={set('senha')} required minLength={6} /></Campo>
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
           <Campo label="Posição principal">
