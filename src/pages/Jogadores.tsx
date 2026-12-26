@@ -20,6 +20,7 @@ function blankJogador(orgId: string): Jogador {
     id: '', org_id: orgId, user_id: null, nome: '', apelido: null, foto_url: null, telefone: null,
     nascimento: null, posicao_principal: null, posicao_secundaria: null, pe_dominante: null,
     nivel_tecnico: null, situacao: 'ativo', data_entrada: null, obs: null, isento: false, mensalidade_valor: null,
+    tipo: 'mensalista', pix_chave: null, pix_titular: null,
   }
 }
 
@@ -99,7 +100,7 @@ export default function Jogadores() {
                 <div style={{ fontWeight: 700, color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {j.apelido || j.nome}
                 </div>
-                <div style={{ fontSize: 11, color: 'var(--text-hint)', marginBottom: 4 }}>{posLabel(j.posicao_principal)}{j.situacao === 'inativo' ? ' · inativo' : ''}{j.isento ? ' · 🆓 isento' : ''}</div>
+                <div style={{ fontSize: 11, color: 'var(--text-hint)', marginBottom: 4 }}>{j.tipo === 'juiz' ? '🧑‍⚖️ Juiz' : j.tipo === 'goleiro' ? '🧤 Goleiro' : posLabel(j.posicao_principal)}{j.situacao === 'inativo' ? ' · inativo' : ''}{j.tipo && j.tipo !== 'mensalista' ? ' · 💰 recebe' : j.isento ? ' · 🆓 isento' : ''}</div>
                 <Estrelas n={j.nivel_tecnico} />
               </div>
             </button>
@@ -152,13 +153,13 @@ function JogadorDrawer({ jogador, podeGerir, souEu, onClose }: { jogador: Jogado
       if (novo) {
         const { error } = await supabase.from('jogadores').insert({
           ...base, org_id: jogador.org_id, nivel_tecnico: f.nivel_tecnico, situacao: f.situacao,
-          ...(podeFin ? { isento: f.isento, mensalidade_valor: f.mensalidade_valor } : {}),
+          ...(podeFin ? { isento: f.isento, mensalidade_valor: f.mensalidade_valor, tipo: f.tipo || 'mensalista', pix_chave: f.pix_chave || null, pix_titular: f.pix_titular || null } : {}),
         })
         if (error) throw error
       } else {
         const payload: Partial<Jogador> = { ...base, foto_url: f.foto_url }
         if (podeGerir) { payload.nivel_tecnico = f.nivel_tecnico; payload.situacao = f.situacao }
-        if (podeFin) { payload.isento = f.isento; payload.mensalidade_valor = f.mensalidade_valor }
+        if (podeFin) { payload.isento = f.isento; payload.mensalidade_valor = f.mensalidade_valor; payload.tipo = f.tipo || 'mensalista'; payload.pix_chave = f.pix_chave || null; payload.pix_titular = f.pix_titular || null }
         const { error } = await supabase.from('jogadores').update(payload).eq('id', f.id)
         if (error) throw error
       }
@@ -265,16 +266,40 @@ function JogadorDrawer({ jogador, podeGerir, souEu, onClose }: { jogador: Jogado
           {podeFin && (
             <div className="card" style={{ padding: 12, background: 'var(--bg-elev)' }}>
               <div className="label" style={{ marginBottom: 8 }}>Financeiro</div>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontWeight: 600, color: 'var(--text)', fontSize: 14 }}>
-                <input type="checkbox" checked={!!f.isento} onChange={(e) => set('isento', e.target.checked)} /> Isento de mensalidade
-              </label>
-              <div style={{ marginTop: 10 }}>
-                <label className="label">Mensalidade individual (R$) — opcional</label>
-                <MoneyInput value={f.mensalidade_valor != null ? String(f.mensalidade_valor) : ''} disabled={!!f.isento}
-                  onChange={(v) => set('mensalidade_valor', v ? Number(v) : null)}
-                  placeholder="em branco = valor padrão do grupo" />
+
+              <label className="label">Tipo</label>
+              <div style={{ display: 'flex', gap: 6, marginBottom: 10, flexWrap: 'wrap' }}>
+                {([['mensalista', 'Mensalista'], ['goleiro', 'Goleiro'], ['juiz', 'Juiz']] as const).map(([v, l]) => (
+                  <button key={v} className={'btn ' + ((f.tipo || 'mensalista') === v ? 'btn-primary' : 'btn-outline')} style={{ padding: '6px 12px' }} onClick={() => set('tipo', v)}>{l}</button>
+                ))}
               </div>
-              <div style={{ fontSize: 11, color: 'var(--text-hint)', marginTop: 8 }}>Isento <b>não gera cobrança</b> (ex.: goleiro, juiz, ou decisão do grupo). O valor individual sobrepõe o padrão.</div>
+
+              {(f.tipo || 'mensalista') === 'mensalista' ? (
+                <>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontWeight: 600, color: 'var(--text)', fontSize: 14 }}>
+                    <input type="checkbox" checked={!!f.isento} onChange={(e) => set('isento', e.target.checked)} /> Isento de mensalidade
+                  </label>
+                  <div style={{ marginTop: 10 }}>
+                    <label className="label">Mensalidade individual (R$) — opcional</label>
+                    <MoneyInput value={f.mensalidade_valor != null ? String(f.mensalidade_valor) : ''} disabled={!!f.isento}
+                      onChange={(v) => set('mensalidade_valor', v ? Number(v) : null)}
+                      placeholder="em branco = valor padrão do grupo" />
+                  </div>
+                  <div style={{ fontSize: 11, color: 'var(--text-hint)', marginTop: 8 }}>Isento <b>não gera cobrança</b>. O valor individual sobrepõe o padrão.</div>
+                </>
+              ) : (
+                <>
+                  <div style={{ fontSize: 12, color: 'var(--grass-light)', marginBottom: 10 }}>💰 {(f.tipo === 'juiz') ? 'Juiz' : 'Goleiro'} <b>recebe</b> — não gera mensalidade. Cadastre o Pix para pagamento.</div>
+                  <div style={{ marginBottom: 10 }}>
+                    <label className="label">Chave Pix (para pagar o {(f.tipo === 'juiz') ? 'juiz' : 'goleiro'})</label>
+                    <input className="input" value={f.pix_chave || ''} onChange={(e) => set('pix_chave', e.target.value)} placeholder="CPF, telefone, e-mail ou aleatória" />
+                  </div>
+                  <div>
+                    <label className="label">Titular do Pix</label>
+                    <input className="input" value={f.pix_titular || ''} onChange={(e) => set('pix_titular', e.target.value)} placeholder="Nome de quem recebe" />
+                  </div>
+                </>
+              )}
             </div>
           )}
 

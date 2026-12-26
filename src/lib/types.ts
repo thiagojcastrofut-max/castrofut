@@ -74,4 +74,7 @@ export interface Jogador {
   obs: string | null
   isento?: boolean
   mensalidade_valor?: number | null
+  tipo?: 'mensalista' | 'goleiro' | 'juiz'
+  pix_chave?: string | null
+  pix_titular?: string | null
 }
