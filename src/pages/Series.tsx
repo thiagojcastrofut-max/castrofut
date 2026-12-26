@@ -97,6 +97,10 @@ function Draft({ serieId, onVoltar }: { serieId: string; onVoltar: () => void })
     mutationFn: async ({ jid, time }: { jid: string; time: string | null }) => { const { error } = await supabase.rpc('mover_jogador', { p_serie_id: serieId, p_jogador_id: jid, p_time: time }); if (error) throw error },
     onError: (e) => alert((e as Error).message),
   })
+  const setCap = useMutation({
+    mutationFn: async ({ time, jid }: { time: 'a' | 'b'; jid: string }) => { const { error } = await supabase.rpc('definir_capitao_serie', { p_serie_id: serieId, p_time: time, p_jogador_id: jid }); if (error) throw error },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['serie', serieId] }), onError: (e) => alert((e as Error).message),
+  })
   const fechar = useMutation({
     mutationFn: async () => { const { error } = await supabase.rpc('fechar_times', { p_serie_id: serieId }); if (error) throw error },
     onError: (e) => alert((e as Error).message),
@@ -120,7 +124,7 @@ function Draft({ serieId, onVoltar }: { serieId: string; onVoltar: () => void })
   const souCapA = meuId === s.capitao_a, souCapB = meuId === s.capitao_b
   const draft = s.status === 'draft'
   const minhaVez = draft && ((s.vez === 'a' && souCapA) || (s.vez === 'b' && souCapB) || podeGerir)
-  const podeAjustar = draft && (souCapA || souCapB || podeGerir)
+  const podeAjustar = s.status !== 'encerrada' && (souCapA || souCapB || podeGerir)
 
   const pool = js.filter((x) => !x.time).sort((a, b) => apel(a.jogador).localeCompare(apel(b.jogador)))
   const timeA = js.filter((x) => x.time === 'a').sort((a, b) => (a.ordem_pick || 0) - (b.ordem_pick || 0))
@@ -139,8 +143,15 @@ function Draft({ serieId, onVoltar }: { serieId: string; onVoltar: () => void })
         <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
           {arr.map((x) => (
             <div key={x.id} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--text)', background: 'var(--bg-elev)', borderRadius: 7, padding: '6px 8px' }}>
-              {x.jogador_id === cap && <Crown size={13} color="#f5c518" />}
-              <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{apel(x.jogador)}</span>
+              {x.jogador_id === cap ? (
+                <Crown size={13} style={{ fill: '#f5c518', color: '#f5c518' }} />
+              ) : podeAjustar ? (
+                <button onClick={() => setCap.mutate({ time, jid: x.jogador_id })} title="Tornar capitão"
+                  style={{ display: 'flex', background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--text-hint)' }}>
+                  <Crown size={13} />
+                </button>
+              ) : null}
+              <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontWeight: x.jogador_id === cap ? 700 : 400 }}>{apel(x.jogador)}</span>
               <Niv n={x.jogador?.nivel_tecnico} />
               {podeAjustar && x.jogador_id !== cap && (
                 <div style={{ display: 'flex', gap: 3 }}>
@@ -171,10 +182,32 @@ function Draft({ serieId, onVoltar }: { serieId: string; onVoltar: () => void })
         <div className="badge" style={{ background: 'rgba(15,138,60,.15)', color: 'var(--grass-light)', marginBottom: 14 }}>Times fechados · {s.status === 'encerrada' ? 'série encerrada' : 'em andamento'}</div>
       )}
 
+      {!draft && podeAjustar && (
+        <div style={{ fontSize: 11.5, color: 'var(--text-hint)', margin: '-6px 0 10px' }}>
+          Você ainda pode ajustar: use A/B para trocar de time, a <Crown size={11} style={{ verticalAlign: 'middle' }} /> para mudar o capitão e ↩ para tirar do time.
+        </div>
+      )}
+
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
         <Coluna titulo={nomeA} arr={timeA} time="a" cap={s.capitao_a} />
         <Coluna titulo={nomeB} arr={timeB} time="b" cap={s.capitao_b} />
       </div>
+
+      {!draft && podeAjustar && pool.length > 0 && (
+        <div style={{ marginBottom: 14 }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-hint)', textTransform: 'uppercase', letterSpacing: .5, margin: '4px 0 8px' }}>Fora dos times ({pool.length})</div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            {pool.map((x) => (
+              <div key={x.id} className="card" style={{ padding: '6px 10px', display: 'flex', alignItems: 'center', gap: 7 }}>
+                <span style={{ color: 'var(--text)', fontWeight: 600 }}>{apel(x.jogador)}</span>
+                <Niv n={x.jogador?.nivel_tecnico} />
+                <MiniBtn l="A" onClick={() => mover.mutate({ jid: x.jogador_id, time: 'a' })} />
+                <MiniBtn l="B" onClick={() => mover.mutate({ jid: x.jogador_id, time: 'b' })} />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {draft && (
         <>
