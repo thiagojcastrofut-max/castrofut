@@ -1,6 +1,7 @@
+import { useRef, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
-import { Check, CircleSlash, MapPin, Clock, Wallet, Swords, Megaphone, Award, ChevronRight } from 'lucide-react'
+import { Check, CircleSlash, MapPin, Clock, Wallet, Swords, Megaphone, Award, ChevronRight, Camera } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 
@@ -18,7 +19,7 @@ export default function JogadorHome() {
 
   const { data: meu } = useQuery({
     queryKey: ['meu-jogador', orgId], enabled: !!orgId && !!usuario,
-    queryFn: async () => (await supabase.from('jogadores').select('id').eq('org_id', orgId).eq('user_id', usuario!.id).maybeSingle()).data as { id: string } | null,
+    queryFn: async () => (await supabase.from('jogadores').select('id,foto_url').eq('org_id', orgId).eq('user_id', usuario!.id).maybeSingle()).data as { id: string; foto_url: string | null } | null,
   })
   const { data: prox } = useQuery({
     queryKey: ['prox-partida', orgId], enabled: !!orgId,
@@ -46,6 +47,30 @@ export default function JogadorHome() {
     onError: (e) => alert((e as Error).message),
   })
 
+  const fileCam = useRef<HTMLInputElement>(null)
+  const fileGal = useRef<HTMLInputElement>(null)
+  const [fotoMsg, setFotoMsg] = useState('')
+  const [enviandoFoto, setEnviandoFoto] = useState(false)
+  async function enviarFoto(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file || !meu) return
+    setFotoMsg(''); setEnviandoFoto(true)
+    try {
+      const ext = (file.name.split('.').pop() || 'jpg').toLowerCase()
+      const path = `${orgId}/${meu.id}.${ext}`
+      const up = await supabase.storage.from('fotos').upload(path, file, { upsert: true, cacheControl: '3600' })
+      if (up.error) throw up.error
+      const { data } = supabase.storage.from('fotos').getPublicUrl(path)
+      const url = data.publicUrl + '?t=' + Date.now()
+      const { error } = await supabase.from('jogadores').update({ foto_url: url }).eq('id', meu.id)
+      if (error) throw error
+      qc.invalidateQueries({ queryKey: ['meu-jogador', orgId] })
+    } catch (err) {
+      setFotoMsg('Falha ao enviar a foto: ' + (err as Error).message)
+    } finally { setEnviandoFoto(false) }
+  }
+
   const aberto = (mens || []).filter((m) => m.status === 'aberta' || m.status === 'parcial').reduce((s, m) => s + (m.valor - m.desconto - m.valor_pago), 0)
     + (debs || []).filter((d) => d.status === 'aberto').reduce((s, d) => s + d.valor, 0)
   const meuStatus = prox?.presencas?.find((x) => x.jogador_id === meu?.id)?.status
@@ -57,6 +82,32 @@ export default function JogadorHome() {
         <h1 style={{ fontSize: 21, fontWeight: 800, color: 'var(--text)', margin: '0 0 2px' }}>Olá, {usuario?.nome?.split(' ')[0] || 'craque'}! 👋</h1>
         <p style={{ color: 'var(--text-muted)', fontSize: 13.5, margin: 0 }}>{org?.nome}</p>
       </div>
+
+      {/* Aviso: adicionar foto (só quando ainda não tem) */}
+      {meu && !meu.foto_url && (
+        <div className="card" style={{ padding: 16, borderColor: 'var(--grass)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <div style={{ width: 46, height: 46, borderRadius: '50%', background: 'var(--bg-elev)', display: 'grid', placeItems: 'center', flexShrink: 0 }}>
+              <Camera size={22} color="var(--grass-light)" />
+            </div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontWeight: 700, color: 'var(--text)' }}>Adicione sua foto 📸</div>
+              <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>Tire na hora ou escolha da galeria — ela aparece no seu perfil e nos rankings.</div>
+            </div>
+          </div>
+          {fotoMsg && <div style={{ color: 'var(--danger)', fontSize: 12.5, marginTop: 8 }}>{fotoMsg}</div>}
+          <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+            <button className="btn btn-primary" style={{ flex: 1 }} disabled={enviandoFoto} onClick={() => fileCam.current?.click()}>
+              <Camera size={16} /> {enviandoFoto ? 'Enviando…' : 'Tirar foto'}
+            </button>
+            <button className="btn btn-outline" style={{ flex: 1 }} disabled={enviandoFoto} onClick={() => fileGal.current?.click()}>
+              Galeria
+            </button>
+          </div>
+          <input ref={fileCam} type="file" accept="image/*" capture="user" hidden onChange={enviarFoto} />
+          <input ref={fileGal} type="file" accept="image/*" hidden onChange={enviarFoto} />
+        </div>
+      )}
 
       {/* Próxima partida */}
       <div className="card" style={{ padding: 16 }}>
